@@ -1,0 +1,296 @@
+<!-- Encabezado de sección -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+  <div>
+    <h2 class="text-2xl font-bold text-kmg-dark">Licitaciones</h2>
+    <p class="text-sm text-slate-500 mt-1">Procedimientos de Compras MX y CFE en la cobertura de CMRG, con sus bases y el pre-filtro go / no-go.</p>
+  </div>
+  <button type="button" (click)="exportar()" [disabled]="!filas().length" class="boton-oscuro shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
+    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+    Exportar a Excel
+  </button>
+</div>
+
+@if (error()) {
+  <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-8 rounded-r-lg shadow-sm flex items-start gap-3 animate-fade-in" role="alert">
+    <svg class="h-6 w-6 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    <div>
+      <h3 class="text-sm font-bold text-red-800">Sin conexión con el servidor</h3>
+      <p class="text-sm text-red-700 mt-0.5">Arranca el visor con <strong>iniciar.cmd</strong> (C:\CMRG\cmrg-visor) y recarga la página.</p>
+    </div>
+  </div>
+}
+
+@if (resumen(); as r) {
+  <!-- Indicadores -->
+  <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+    <div class="tarjeta p-4">
+      <span class="etiqueta">Vigentes</span>
+      <p class="text-3xl font-bold text-kmg-dark mt-1 tabular-nums">{{ r.vigentes }}</p>
+      <p class="text-xs text-slate-500 mt-0.5">de {{ r.total }} registrados</p>
+    </div>
+    <button type="button" (click)="atajo({ venceEnDias: 7, dictamen: null, vigentes: null })"
+            [class]="'tarjeta p-4 text-left transition-all hover:shadow-md ' + (filtros().venceEnDias === 7 ? 'ring-2 ring-kmg-green border-kmg-green' : '')">
+      <span class="etiqueta">Por vencer</span>
+      <p class="text-3xl font-bold text-kmg-dark mt-1 tabular-nums">{{ r.porVencer }}</p>
+      <p class="text-xs text-slate-500 mt-0.5">presentación en 7 días o menos</p>
+    </button>
+    @for (d of ['CONVIENE', 'REVISAR', 'NO_CONVIENE']; track d) {
+      <button type="button" (click)="atajo({ dictamen: d, venceEnDias: null, vigentes: null })"
+              [class]="'tarjeta p-4 text-left transition-all hover:shadow-md ' + (filtros().dictamen === d ? 'ring-2 ring-kmg-green border-kmg-green' : '')">
+        <app-estado [valor]="d" />
+        <p class="text-3xl font-bold text-kmg-dark mt-1 tabular-nums">{{ r.dictamenVigentes[d] ?? 0 }}</p>
+        <p class="text-xs text-slate-500 mt-0.5">vigentes</p>
+      </button>
+    }
+    <button type="button" (click)="atajo({ expediente: 'COMPLETO', dictamen: null, venceEnDias: null })"
+            [class]="'tarjeta p-4 text-left transition-all hover:shadow-md ' + (filtros().expediente === 'COMPLETO' ? 'ring-2 ring-kmg-green border-kmg-green' : '')">
+      <span class="etiqueta">Bases completas</span>
+      <p class="text-3xl font-bold text-kmg-dark mt-1 tabular-nums">{{ r.completos }}</p>
+      <p class="text-xs text-slate-500 mt-0.5">{{ r.documentos.verificados }} archivos · {{ tamano(r.documentos.bytes) }}</p>
+    </button>
+  </div>
+
+  @if (r.urgentes > 0) {
+    <div class="bg-amber-50 border-l-4 border-amber-500 p-4 mb-6 rounded-r-lg shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
+      <div class="flex items-start gap-3">
+        <svg class="h-6 w-6 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        <div>
+          <h3 class="text-sm font-bold text-amber-800">{{ r.urgentes }} {{ r.urgentes === 1 ? 'procedimiento vence' : 'procedimientos vencen' }} en 2 días o menos</h3>
+          <p class="text-sm text-amber-700 mt-0.5">Siguen sin descartarse. Decide si se participa antes de que cierre la presentación de proposiciones.</p>
+        </div>
+      </div>
+      <button type="button" (click)="atajo({ venceEnDias: 2, dictamen: null, vigentes: null })"
+              class="text-xs font-bold text-amber-800 bg-white hover:bg-amber-100 py-1.5 px-3 border border-amber-200 rounded-lg shadow-sm transition-all shrink-0">
+        Ver cuáles
+      </button>
+    </div>
+  }
+}
+
+<!-- Barra de filtros y controles -->
+<div class="tarjeta p-4 mb-6 flex flex-col gap-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="relative sm:col-span-2">
+      <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+        <svg class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </div>
+      <input type="search" class="campo !pl-9" placeholder="Buscar por número, procedimiento, dependencia…"
+             [value]="filtros().q ?? ''" (input)="buscarTexto($any($event.target).value)" aria-label="Buscar">
+    </div>
+    <select class="campo" [value]="filtros().estado ?? ''" (change)="cambiar('estado', $any($event.target).value)" aria-label="Entidad">
+      <option value="">Todas las entidades</option>
+      @for (o of opciones(resumen()?.porEstado); track o) { <option [value]="o">{{ etiqueta(o) }}</option> }
+    </select>
+    <select class="campo" [value]="filtros().dictamen ?? ''" (change)="cambiar('dictamen', $any($event.target).value)" aria-label="Dictamen">
+      <option value="">Todos los dictámenes</option>
+      <option value="CONVIENE">Conviene</option>
+      <option value="REVISAR">Revisar</option>
+      <option value="NO_CONVIENE">No conviene</option>
+    </select>
+    <select class="campo" [value]="filtros().portal ?? ''" (change)="cambiar('portal', $any($event.target).value)" aria-label="Portal">
+      <option value="">Todos los portales</option>
+      @for (o of opciones(resumen()?.porPortal); track o) { <option [value]="o">{{ etiqueta(o) }}</option> }
+    </select>
+    <select class="campo" [value]="filtros().unidad ?? ''" (change)="cambiar('unidad', $any($event.target).value)" aria-label="Unidad">
+      <option value="">Todas las unidades</option>
+      @for (o of opciones(resumen()?.porUnidad); track o) { <option [value]="o">{{ etiqueta(o) }}</option> }
+    </select>
+    <select class="campo" [value]="filtros().especialidad ?? ''" (change)="cambiar('especialidad', $any($event.target).value)" aria-label="Especialidad">
+      <option value="">Todas las especialidades</option>
+      @for (o of opciones(resumen()?.porEspecialidad); track o) { <option [value]="o">{{ etiqueta(o) }}</option> }
+    </select>
+    <select class="campo" [value]="filtros().expediente ?? ''" (change)="cambiar('expediente', $any($event.target).value)" aria-label="Bases">
+      <option value="">Bases: todas</option>
+      @for (o of opciones(resumen()?.porExpediente); track o) { <option [value]="o">{{ etiqueta(o) }}</option> }
+    </select>
+  </div>
+
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+    <div class="flex flex-wrap items-center gap-4">
+      <!-- Interruptor como el de Activo/Inactivo de Clientes -->
+      <label class="flex items-center gap-2 cursor-pointer select-none">
+        <span class="relative inline-block w-8 h-4">
+          <input type="checkbox" class="peer sr-only" [checked]="filtros().vigentes !== false"
+                 (change)="cambiar('vigentes', $any($event.target).checked ? null : '0')">
+          <span class="absolute inset-0 bg-slate-200 rounded-full transition-colors peer-checked:bg-kmg-green"></span>
+          <span class="absolute top-[2px] left-[2px] h-3 w-3 bg-white border border-slate-300 rounded-full transition-all peer-checked:translate-x-4 peer-checked:border-white"></span>
+        </span>
+        <span class="text-[10px] font-bold uppercase tracking-wider" [class]="filtros().vigentes !== false ? 'text-kmg-green' : 'text-slate-400'">Solo vigentes</span>
+      </label>
+      <label class="flex items-center gap-2">
+        <span class="etiqueta">Ordenar por</span>
+        <select class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-600 focus:ring-kmg-green focus:border-kmg-green outline-none cursor-pointer"
+                [value]="orden()" (change)="ponerOrden($any($event.target).value)">
+          <option value="presentacion">Presentación más próxima</option>
+          <option value="dictamen">Dictamen (conviene primero)</option>
+          <option value="publicacion">Publicación más reciente</option>
+          <option value="numero">Número</option>
+        </select>
+      </label>
+      <span class="text-xs font-semibold text-slate-500">
+        {{ filas().length }} {{ filas().length === 1 ? 'procedimiento' : 'procedimientos' }}
+        @if (filtros().venceEnDias != null) { · vencen en {{ filtros().venceEnDias }} días o menos }
+      </span>
+      @if (hayFiltros()) {
+        <button type="button" (click)="limpiar()" class="text-xs font-bold text-slate-500 hover:text-red-600 transition-colors">✕ Quitar filtros</button>
+      }
+    </div>
+
+    <!-- Vista: tarjetas o tabla, como en Proyectos -->
+    <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 self-end md:self-auto">
+      <button type="button" (click)="ponerVista('tarjetas')"
+              [class]="'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (vista() === 'tarjetas' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700')">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+        Tarjetas
+      </button>
+      <button type="button" (click)="ponerVista('tabla')"
+              [class]="'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (vista() === 'tabla' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700')">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+        Tabla
+      </button>
+    </div>
+  </div>
+</div>
+
+@if (cargando()) {
+  <div class="text-center py-20">
+    <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-300 border-t-kmg-green"></div>
+    <p class="text-slate-500 text-sm mt-3 font-semibold">Cargando procedimientos…</p>
+  </div>
+} @else if (!error() && filas().length === 0) {
+  <div class="text-center py-20">
+    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
+      <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+    </div>
+    <h3 class="text-lg font-bold text-slate-800">Ningún procedimiento cumple estos filtros</h3>
+    <p class="text-slate-500 text-sm mt-1">Prueba quitando algún filtro o desactivando «Solo vigentes».</p>
+  </div>
+} @else if (vista() === 'tarjetas') {
+  <!-- ═══════════════ MODO: TARJETAS ═══════════════ -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
+    @for (e of filas(); track e.id) {
+      <div class="bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-slate-200 overflow-hidden flex flex-col"
+           [class.opacity-60]="e.vencido">
+        <div class="p-5 border-b border-slate-100">
+          <div class="flex justify-between items-start gap-2 mb-3">
+            <app-estado [valor]="e.dictamen.resultado" [titulo]="e.dictamen.motivo" />
+            <app-plazo [dias]="e.diasRestantes" [vencido]="e.vencido" />
+          </div>
+          <a [routerLink]="['/expedientes', e.id]" class="block text-base font-bold text-kmg-dark leading-tight mb-1 line-clamp-2 hover:text-kmg-green" [title]="e.titulo ?? ''">
+            {{ e.titulo ?? 'Sin título' }}
+          </a>
+          <p class="text-sm font-semibold text-slate-700 truncate" [title]="e.dependencia ?? ''">{{ e.dependencia ?? '—' }}</p>
+          <div class="flex items-center justify-between gap-2 mt-2">
+            <p class="text-xs text-slate-500 flex items-center gap-1 truncate min-w-0">
+              <svg class="h-3.5 w-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span class="truncate">{{ etiqueta(e.estado) }}@if (e.municipio) { · {{ e.municipio }} }</span>
+            </p>
+            <span class="folio truncate max-w-[60%]" [title]="e.numero">{{ e.numero }}</span>
+          </div>
+        </div>
+
+        <div class="p-5 bg-slate-50/50 border-b border-slate-100">
+          <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
+            <span>Avance documental</span>
+            <span [class.text-blue-600]="avance(e) === 100">
+              @if (e.docsEsperados != null) { {{ e.docsObtenidos ?? 0 }} de {{ e.docsEsperados }} } @else { {{ etiqueta(e.estadoExpediente) }} }
+            </span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-1.5">
+            <div class="bg-blue-500 h-1.5 rounded-full transition-all duration-500" [style.width.%]="avance(e)"></div>
+          </div>
+        </div>
+
+        <div class="p-5 grid grid-cols-2 gap-y-4 gap-x-2 text-sm border-b border-slate-100">
+          <div>
+            <span class="etiqueta">Presentación</span>
+            <span class="text-xs font-bold text-slate-700 tabular-nums">{{ e.fechaLimiteTexto ?? '—' }}</span>
+          </div>
+          <div>
+            <span class="etiqueta">Portal</span>
+            <span class="text-xs font-bold text-slate-700">{{ etiqueta(e.portal) }}</span>
+          </div>
+          <div>
+            <span class="etiqueta">Unidad</span>
+            <span class="text-xs font-bold text-slate-700">{{ etiqueta(e.unidad) }}</span>
+          </div>
+          <div>
+            <span class="etiqueta">Especialidad</span>
+            <span class="text-xs font-bold text-slate-700">{{ etiqueta(e.especialidad) }}</span>
+          </div>
+        </div>
+
+        <div class="px-5 py-3 mt-auto flex items-center justify-between gap-3">
+          @if (e.dictamen.resultado !== 'CONVIENE') {
+            <div class="min-w-0 bg-yellow-50 border border-yellow-200 rounded-lg px-2.5 py-1.5"
+                 [class]="e.dictamen.resultado === 'NO_CONVIENE' ? '!bg-red-50 !border-red-100' : ''">
+              <span class="block text-[9px] font-bold uppercase tracking-wider mb-0.5"
+                    [class]="e.dictamen.resultado === 'NO_CONVIENE' ? 'text-red-800' : 'text-yellow-800'">
+                {{ e.dictamen.resultado === 'NO_CONVIENE' ? 'Motivo' : 'Por revisar' }}</span>
+              <p class="text-xs text-slate-700 line-clamp-2">{{ e.dictamen.motivo }}</p>
+            </div>
+          } @else {
+            <p class="text-xs font-semibold text-emerald-700">Cumple todas las reglas</p>
+          }
+          <a [routerLink]="['/expedientes', e.id]" class="boton-claro shrink-0">Entrar</a>
+        </div>
+      </div>
+    }
+  </div>
+} @else {
+  <!-- ═══════════════ MODO: TABLA ═══════════════ -->
+  <div class="tarjeta overflow-hidden animate-fade-in">
+    <div class="overflow-x-auto custom-scrollbar">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-200">
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Número</th>
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Procedimiento / Dependencia</th>
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Entidad</th>
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Especialidad</th>
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Presentación</th>
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bases</th>
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Dictamen</th>
+            <th class="px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (e of filas(); track e.id) {
+            <tr class="hover:bg-slate-50/50 transition-colors" [class.opacity-60]="e.vencido">
+              <td class="px-3 py-4 whitespace-nowrap">
+                <span class="folio">{{ e.numero }}</span>
+                <span class="block text-[10px] font-bold text-slate-400 mt-1">{{ etiqueta(e.portal) }}</span>
+              </td>
+              <td class="px-3 py-4 min-w-[240px]">
+                <a [routerLink]="['/expedientes', e.id]" class="text-sm font-bold text-kmg-dark hover:text-kmg-green hover:underline block leading-tight">{{ e.titulo ?? 'Sin título' }}</a>
+                <span class="text-xs text-slate-500 mt-0.5 block">{{ e.dependencia ?? '' }}</span>
+              </td>
+              <td class="px-3 py-4 whitespace-nowrap text-xs font-bold text-slate-700">
+                {{ etiqueta(e.estado) }}
+                <span class="block text-[10px] font-semibold text-slate-400">{{ etiqueta(e.unidad) }}</span>
+              </td>
+              <td class="px-3 py-4 whitespace-nowrap text-xs font-bold text-slate-500">{{ etiqueta(e.especialidad) }}</td>
+              <td class="px-3 py-4 whitespace-nowrap">
+                <span class="block text-xs font-bold text-slate-700 tabular-nums mb-1">{{ e.fechaLimiteTexto ?? '—' }}</span>
+                <app-plazo [dias]="e.diasRestantes" [vencido]="e.vencido" />
+              </td>
+              <td class="px-3 py-4 whitespace-nowrap w-32">
+                <span class="block text-xs font-bold text-slate-600 mb-1">
+                  @if (e.docsEsperados != null) { {{ e.docsObtenidos ?? 0 }} de {{ e.docsEsperados }} } @else { {{ etiqueta(e.estadoExpediente) }} }
+                </span>
+                <div class="w-full bg-slate-200 rounded-full h-1.5"><div class="bg-blue-500 h-1.5 rounded-full" [style.width.%]="avance(e)"></div></div>
+              </td>
+              <td class="px-3 py-4 max-w-[190px]">
+                <app-estado [valor]="e.dictamen.resultado" />
+                <span class="block text-[11px] text-slate-500 mt-1 line-clamp-2">{{ e.dictamen.motivo }}</span>
+              </td>
+              <td class="px-3 py-4 whitespace-nowrap text-right">
+                <a [routerLink]="['/expedientes', e.id]" class="boton-claro">Entrar</a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}

@@ -1,0 +1,37 @@
+package com.cmrg.visor.dominio;
+
+import java.time.LocalDateTime;
+
+public record Expediente(
+        long id,
+        String portal,
+        String numero,
+        String titulo,
+        String dependencia,
+        String estado,
+        String estadoNombre,
+        String municipio,
+        String unidad,
+        String especialidad,
+        String tipoProcedimiento,
+        String caracter,
+        String estatusPortal,
+        String fechaPublicacion,
+        LocalDateTime fechaLimite,
+        String fechaLimiteTexto,
+        Long diasRestantes,
+        boolean vencido,
+        String estadoExpediente,
+        Integer docsEsperados,
+        Integer docsObtenidos,
+        String url,
+        String actualizado,
+        Dictamen dictamen) {
+
+    public Expediente conDictamen(Dictamen d) {
+        return new Expediente(id, portal, numero, titulo, dependencia, estado, estadoNombre, municipio, unidad,
+                especialidad, tipoProcedimiento, caracter, estatusPortal, fechaPublicacion, fechaLimite,
+                fechaLimiteTexto, diasRestantes, vencido, estadoExpediente, docsEsperados, docsObtenidos, url,
+                actualizado, d);
+    }
+}

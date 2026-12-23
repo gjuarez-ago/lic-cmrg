@@ -1,0 +1,30 @@
+# Solo en esta PC: no hay inicio de sesión, así que no se expone a la red.
+server:
+  address: 127.0.0.1
+  port: 8086
+
+spring:
+  application:
+    name: cmrg-visor
+  web:
+    resources:
+      static-locations: file:${visor.frontend}
+
+visor:
+  # Base y archivos que genera cmrg-bases. Se abren en SOLO LECTURA.
+  base-datos: C:/CMRG/bases/cmrg_bases.db
+  blobs: C:/CMRG/bases/blobs
+  # Angular compilado (ng build). Con ng serve no hace falta.
+  frontend: C:/CMRG/cmrg-visor/frontend/dist/frontend/browser/
+
+  # Go / no-go: es un PRE-FILTRO para ordenar el trabajo, no una aprobación.
+  # Cada regla da PASA, REVISAR o FALLA. Una FALLA = "No conviene";
+  # todo PASA = "Conviene"; lo demás = "Revisar". Lo desconocido va a revisión.
+  reglas:
+    unidades-activas: [MANZANILLO, SURESTE]
+    especialidades-aceptadas: [MANTENIMIENTO, OBRA_CIVIL, ELECTRICO]
+    especialidades-rechazadas: [SUMINISTROS]
+    # Días naturales mínimos entre hoy y la presentación de proposiciones.
+    dias-minimos: 5
+    # Si el estatus del portal contiene alguna de estas palabras, no conviene.
+    estatus-descartados: [CANCELAD, DESIERT, SUSPENDID, CONCLUID, ADJUDICAD]

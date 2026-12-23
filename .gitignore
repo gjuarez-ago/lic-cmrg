@@ -1,0 +1,10 @@
+# Compilados
+backend/target/
+frontend/dist/
+frontend/.angular/
+frontend/node_modules/
+# Registros y locales
+*.log
+.idea/
+.vscode/
+*.iml

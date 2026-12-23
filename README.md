@@ -1,0 +1,70 @@
+# lic-cmrg
+
+**cmrg-visor**: tablero, ficha, visor de documentos y go / no-go de los expedientes que descarga **cmrg-bases**.
+
+- **Backend:** Spring Boot 3.5.16, Java 17. Lee `C:\CMRG\bases\cmrg_bases.db` y `C:\CMRG\bases\blobs` en **solo lectura**: no cambia nada de cmrg-bases.
+- **Frontend:** Angular 21 (standalone, signals). Angular 22 pide Node 24.15 o más; esta PC tiene 24.14.1.
+- **Acceso:** escucha solo en `127.0.0.1:8086`. **No tiene inicio de sesión**, así que no hay que abrirlo a la red tal cual.
+
+## Usar
+
+Doble clic en `iniciar.cmd`, o:
+
+```
+cd backend
+"C:\Program Files\Java\jdk-17\bin\java.exe" -jar target\cmrg-visor-0.1.0.jar
+```
+
+Abre http://127.0.0.1:8086. Los datos se leen en cada consulta: lo que descargue cmrg-bases aparece al recargar.
+
+## Desarrollar
+
+```
+# backend (pruebas + jar)
+cd backend
+set JAVA_HOME=C:\Program Files\Java\jdk-17
+mvn package
+
+# frontend con recarga en vivo: http://localhost:4200 (redirige /api al 8086)
+cd frontend
+npm start
+
+# frontend para servirlo desde Spring Boot (dist/frontend/browser)
+npx ng build
+```
+
+## API
+
+| Ruta | Qué da |
+|---|---|
+| `GET /api/v1/resumen` | Conteos del tablero y los valores de cada filtro |
+| `GET /api/v1/expedientes?q&portal&estado&unidad&especialidad&expediente&dictamen&vigentes&venceEnDias` | Lista ordenada: vigentes por fecha de presentación más próxima |
+| `GET /api/v1/expedientes/{id}` | Ficha: datos, go / no-go, cronograma, documentos, datos del portal, historial |
+| `GET /api/v1/documentos/{id}/archivo[?descargar=true]` | El archivo verificado. Solo un PDF se abre en el navegador; lo demás se descarga. Solo sirve rutas dentro de la carpeta de blobs |
+| `GET /api/v1/reglas` | Reglas go / no-go vigentes |
+
+## Go / no-go
+
+Es un **pre-filtro** para ordenar el trabajo, no una aprobación. Cinco reglas, cada una PASA, REVISAR o FALLA:
+
+| Regla | Pasa | Revisar | Falla |
+|---|---|---|---|
+| Cobertura | unidad activa | cobertura por confirmar u otra unidad | fuera de cobertura |
+| Especialidad | aceptada | sin especialidad o no listada | rechazada |
+| Plazo | ≥ `dias-minimos` antes de la presentación | menos días o sin fecha | ya pasó |
+| Estatus en el portal | otro | — | cancelado, desierto, etc. (si no hay dato, no cuenta) |
+| Expediente | bases completas | incompletas o sin descargar | — |
+
+Si alguna regla falla: **No conviene**. Si todas pasan: **Conviene**. Si no: **Revisar**. Se configuran en `visor.reglas` de `backend/src/main/resources/application.yml`. Hay que recompilar y reiniciar; más adelante las reglas vivirán en la base.
+
+La especialidad viene de palabras clave de cmrg-bases (`config/clasificacion.yaml`): es una señal, no una certeza.
+
+## Hacia la arquitectura objetivo
+
+El plan (`licitaciones/CMRG_Comercial_Arquitectura_y_Plan_de_Desarrollo.md`) pide PostgreSQL, Cloudflare R2, Java 21 e inicio de sesión. Para pasar a eso:
+
+- Cambiar `BaseDatosConfig` y las consultas de `ExpedienteService` a PostgreSQL con Flyway.
+- Pasar `DocumentosController` a URLs firmadas de R2.
+- Agregar Spring Security antes de exponer el visor fuera de esta PC.
+
+Las pantallas y la API no cambian.
