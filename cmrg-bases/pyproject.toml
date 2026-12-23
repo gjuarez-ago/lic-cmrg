@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cmrg-bases"
+version = "0.2.0"
+description = "CMRG: descarga, validación y organización de bases de licitación desde varios portales."
+requires-python = ">=3.12"
+dependencies = [
+  "playwright==1.62.0",
+  "playwright-stealth==2.0.3",
+  "pyyaml>=6.0",
+  "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+cmrg-bases = "cmrg_bases.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["navegador: requiere Chromium de Playwright instalado"]

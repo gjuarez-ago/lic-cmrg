@@ -1,0 +1,36 @@
+# Configuración general de cmrg-bases.
+# Las rutas relativas se resuelven desde la carpeta de este archivo.
+
+# Dónde viven la base SQLite, los archivos y las vistas. Conviene fuera de OneDrive
+# (evita sincronizar descargas duplicadas y rutas largas). Revisar espacio libre.
+datos: C:/CMRG/bases
+
+# Límite global de expedientes procesándose al mismo tiempo (todos los portales).
+concurrencia_global: 4
+
+# Reintentos solo para fallas transitorias (red, tiempo de espera).
+reintentos:
+  maximo: 3            # intentos totales por trabajo
+  espera_base_s: 60    # backoff exponencial con jitter: 60, 120, 240...
+  espera_max_s: 1800
+
+# Límites de seguridad para archivos descargados.
+archivos:
+  bytes_max_archivo: 524288000        # 500 MiB por archivo
+  zip_bytes_max_descomprimido: 1073741824  # 1 GiB por ZIP
+  zip_max_miembros: 2000
+  zip_ratio_max: 200                  # compresión sospechosa (zip bomb)
+  zip_profundidad_max: 2              # ZIP dentro de ZIP
+  # Tipos que se aceptan; el resto se rechaza (se registra el motivo).
+  tipos_permitidos: [pdf, zip, docx, xlsx, pptx, doc, xls, ppt, rar, 7z, png, jpg, txt, csv, xml, dwg]
+
+# Cómo se arma la carpeta organizada (vistas). Campos disponibles:
+# unidad, estado, especialidad, portal, numero, dependencia, tipo_procedimiento, anio
+vistas:
+  modo: enlaces        # enlaces (hardlink, sin ocupar espacio extra) | copias | ninguna
+  plantilla: "{unidad}/{estado}/{especialidad}/{portal}/{numero}"
+  # Subcarpeta dentro de cada expediente: tipo_documento | grupo | ninguna
+  subcarpeta: tipo_documento
+
+portales_dir: portales
+clasificacion: clasificacion.yaml

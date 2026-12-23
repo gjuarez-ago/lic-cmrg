@@ -1,0 +1,29 @@
+codigo: colima
+nombre: Gobierno del Estado de Colima (SECOP)
+conector: generico
+habilitado: true
+# POR VERIFICAR en vivo: dirección vigente del portal y estructura del detalle.
+url_base: "https://secop.col.gob.mx/"
+hosts_permitidos: [secop.col.gob.mx, adminsecop.col.gob.mx]
+estado: COL                # estado por defecto de lo que viene de este portal
+
+navegador: oculto
+concurrencia: 1
+pausa_s: 2
+timeout_navegacion_s: 45
+timeout_descarga_s: 120
+espera_operador_s: 180
+
+# El conector genérico abre la URL del detalle y descarga los enlaces que cumplan:
+enlaces:
+  selector: "a[href]"
+  # Un enlace cuenta como documento si su href termina en una extensión de la lista
+  # o cumple alguno de estos patrones (los archivos de SECOP salen de una API sin extensión).
+  extensiones: [pdf, zip, docx, xlsx, doc, xls, rar, 7z]
+  patrones_href:
+    - "DescargarArchivo\\?id=\\d+"
+  # Agrupación opcional: texto del encabezado más cercano anterior al enlace.
+  agrupar_por_encabezado: true
+
+# Metadatos opcionales (selectores CSS). Lo que no se encuentre queda vacío, no inventado.
+metadatos: {}

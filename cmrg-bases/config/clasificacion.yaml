@@ -1,0 +1,72 @@
+# Reglas de clasificación. Las palabras clave se comparan sin acentos ni mayúsculas.
+# Una coincidencia es una SEÑAL para ordenar, no una decisión comercial.
+
+# Unidad de negocio según estado (y municipio cuando aplique).
+# activa: false = la unidad no cubre nada por ahora; sus estados salen FUERA_DE_COBERTURA.
+# Al cambiar la cobertura, corre `cmrg-bases reclasificar` y luego `cmrg-bases organizar`.
+# Esta sección tiene la misma forma que tendrá la tabla de cobertura en la base de datos.
+unidades:
+  MANZANILLO:
+    activa: true
+    estados: [COL, JAL]
+    # Jalisco: solo zonas autorizadas. Lista vacía = por confirmar -> REVISAR_COBERTURA.
+    municipios:
+      JAL: []
+  SURESTE:
+    activa: true
+    estados: [YUC, CAM]
+
+# Nombres o claves que se reconocen como cada estado (además de la clave misma).
+estados:
+  AGS: [aguascalientes]
+  BC: [baja california]
+  BCS: [baja california sur]
+  CAM: [campeche]
+  CHIS: [chiapas]
+  CHIH: [chihuahua]
+  CDMX: [ciudad de mexico, cdmx, distrito federal]
+  COAH: [coahuila]
+  COL: [colima, manzanillo, tecoman, armeria, villa de alvarez]
+  DGO: [durango]
+  GTO: [guanajuato]
+  GRO: [guerrero]
+  HGO: [hidalgo]
+  JAL: [jalisco, guadalajara, zapopan, puerto vallarta, ciudad guzman]
+  MEX: [estado de mexico, edomex]
+  MICH: [michoacan]
+  MOR: [morelos]
+  NAY: [nayarit]
+  NL: [nuevo leon]
+  OAX: [oaxaca]
+  PUE: [puebla]
+  QRO: [queretaro]
+  QROO: [quintana roo]
+  SLP: [san luis potosi]
+  SIN: [sinaloa]
+  SON: [sonora]
+  TAB: [tabasco]
+  TAMS: [tamaulipas]
+  TLAX: [tlaxcala]
+  VER: [veracruz]
+  YUC: [yucatan, merida, valladolid]
+  ZAC: [zacatecas]
+
+# EJEMPLO, NO CATÁLOGO OFICIAL: sustituir por los servicios autorizados de CMRG.
+# Gana la especialidad con más coincidencias; empate -> la primera de la lista.
+especialidades:
+  ELECTRICO: [electric, subestacion, alumbrado, transformador, cableado, media tension, baja tension]
+  MANTENIMIENTO: [mantenimiento, conservacion, reparacion, preventivo, correctivo]
+  LIMPIEZA: [limpieza, jardineria, fumigacion, intendencia]
+  OBRA_CIVIL: [obra, construccion, pavimentacion, rehabilitacion, edificacion, albanileria]
+  SUMINISTROS: [suministro, adquisicion, herramienta, material, refacciones, equipo]
+
+# Tipo de cada documento según su nombre publicado (primera regla que coincide).
+tipos_documento:
+  ADENDA: [adenda, addendum, adendum, modificacion a la convocatoria]
+  ACLARACIONES: [aclaracion, junta de aclaraciones, respuestas, preguntas]
+  ACTA: [acta, fallo, apertura, presentacion y apertura]
+  CONVOCATORIA: [convocatoria, announcement, bases, pliego]
+  ANEXO_TECNICO: [anexo tecnico, especificaciones, terminos de referencia, catalogo de conceptos]
+  ANEXO: [anexo, formato]
+  CONTRATO: [contrato, modelo de contrato]
+  EXPEDIENTE_ZIP: [".zip"]

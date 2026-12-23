@@ -1,0 +1,20 @@
+codigo: cfe
+nombre: CFE Concursos (Micrositio de Concursos)
+conector: cfe
+habilitado: true
+url_base: "https://msc.cfe.mx/Aplicaciones/NCFE/Concursos/"
+hosts_permitidos: [msc.cfe.mx]
+
+navegador: oculto          # cambiar a visible para depurar
+sigilo: true               # playwright-stealth: no anunciarse como navegador automatizado
+concurrencia: 1
+pausa_s: 6                  # pausa entre acciones: se sortea entre pausa_s y pausa_max_s
+pausa_max_s: 10
+timeout_navegacion_s: 60
+timeout_descarga_s: 120
+espera_operador_s: 180
+
+# Protecciones de la IP (sin cuenta): tope diario y freno si falla varias veces seguidas.
+proteccion:
+  limite_diario: 40
+  frenar_tras_fallos: 3

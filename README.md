@@ -1,5 +1,16 @@
 # lic-cmrg
 
+Licitaciones de CMRG: descarga de bases y su análisis.
+
+| Carpeta | Qué es |
+|---|---|
+| [`cmrg-bases/`](cmrg-bases/) | Descargador multi-portal (Python + Playwright): busca procedimientos, descarga y verifica las bases y las clasifica. Ver su README. |
+| `backend/`, `frontend/` | **cmrg-visor** (Spring Boot + Angular): lo que se describe abajo. |
+
+Los datos (`C:\CMRG\bases`: base SQLite, archivos y sesión guardada de Compras MX) **no van en el repositorio**.
+
+---
+
 **cmrg-visor**: tablero, ficha, visor de documentos y go / no-go de los expedientes que descarga **cmrg-bases**.
 
 - **Backend:** Spring Boot 3.5.16, Java 17. Lee `C:\CMRG\bases\cmrg_bases.db` y `C:\CMRG\bases\blobs` en **solo lectura**: no cambia nada de cmrg-bases.
