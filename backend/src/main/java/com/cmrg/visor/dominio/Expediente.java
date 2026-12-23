@@ -26,12 +26,20 @@ public record Expediente(
         Integer docsObtenidos,
         String url,
         String actualizado,
-        Dictamen dictamen) {
+        Dictamen dictamen,
+        Seguimiento seguimiento) {
 
     public Expediente conDictamen(Dictamen d) {
         return new Expediente(id, portal, numero, titulo, dependencia, estado, estadoNombre, municipio, unidad,
                 especialidad, tipoProcedimiento, caracter, estatusPortal, fechaPublicacion, fechaLimite,
                 fechaLimiteTexto, diasRestantes, vencido, estadoExpediente, docsEsperados, docsObtenidos, url,
-                actualizado, d);
+                actualizado, d, seguimiento);
+    }
+
+    public Expediente conSeguimiento(Seguimiento s) {
+        return new Expediente(id, portal, numero, titulo, dependencia, estado, estadoNombre, municipio, unidad,
+                especialidad, tipoProcedimiento, caracter, estatusPortal, fechaPublicacion, fechaLimite,
+                fechaLimiteTexto, diasRestantes, vencido, estadoExpediente, docsEsperados, docsObtenidos, url,
+                actualizado, dictamen, s);
     }
 }

@@ -29,8 +29,8 @@ const SECCIONES = [
           </nav>
         </div>
         <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50 border border-slate-200 rounded-full px-3 py-1"
-              title="Lee la base de cmrg-bases sin modificarla. Solo abre en esta computadora.">
-          <span class="h-1.5 w-1.5 rounded-full bg-kmg-green"></span> Solo lectura · esta PC
+              title="Lee la base de cmrg-bases sin modificarla; las decisiones van en una base propia. Solo abre en esta computadora.">
+          <span class="h-1.5 w-1.5 rounded-full bg-kmg-green"></span> Solo en esta PC
         </span>
       </div>
     </header>

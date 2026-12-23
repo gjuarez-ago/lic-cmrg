@@ -11,13 +11,13 @@ class GoNoGoTest {
 
     private final GoNoGo goNoGo = new GoNoGo(new VisorProperties(null, null, null, new VisorProperties.Reglas(
             List.of("MANZANILLO", "SURESTE"), List.of("MANTENIMIENTO", "OBRA_CIVIL"), List.of("SUMINISTROS"), 5,
-            List.of("CANCELAD", "DESIERT"))));
+            List.of("CANCELAD", "DESIERT")), null));
 
     private static Expediente exp(String unidad, String especialidad, Long dias, boolean vencido,
                                   String estatus, String expediente) {
         LocalDateTime limite = dias == null ? null : LocalDateTime.now().plusDays(dias);
         return new Expediente(1, "cfe", "X-1", "t", "d", "COL", "COLIMA", null, unidad, especialidad, null, null,
-                estatus, null, limite, "01/01/2027 10:00", dias, vencido, expediente, 3, 3, null, null, null);
+                estatus, null, limite, "01/01/2027 10:00", dias, vencido, expediente, 3, 3, null, null, null, null);
     }
 
     @Test

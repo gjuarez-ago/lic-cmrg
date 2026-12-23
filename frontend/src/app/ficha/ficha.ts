@@ -1,10 +1,12 @@
-import { Component, HostListener, computed, inject, input, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { Api, Detalle, Documento, Evento } from '../api';
+import { DecisionChip } from '../comun/decision';
 import { EstadoChip, PlazoChip } from '../comun/dictamen';
+import { PanelDecision } from './panel-decision';
 import { etiqueta, tamano } from '../comun/etiquetas';
 
 type Carga = { estado: 'cargando' } | { estado: 'listo'; d: Detalle } | { estado: 'error'; noExiste: boolean };
@@ -14,7 +16,7 @@ const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLo
 
 @Component({
   selector: 'app-ficha',
-  imports: [RouterLink, EstadoChip, PlazoChip],
+  imports: [RouterLink, EstadoChip, PlazoChip, DecisionChip, PanelDecision],
   templateUrl: './ficha.html',
 })
 export class Ficha {
@@ -42,6 +44,9 @@ export class Ficha {
     const c = this.carga();
     return c.estado === 'listo' ? c.d : null;
   });
+
+  /** Decisión vigente; el panel la actualiza al guardar sin recargar toda la ficha. */
+  protected readonly seguimiento = linkedSignal(() => this.detalle()?.expediente.seguimiento ?? null);
 
   protected readonly buscaDoc = signal('');
   protected readonly buscaDato = signal('');

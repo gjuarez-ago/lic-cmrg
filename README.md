@@ -13,7 +13,7 @@ Los datos (`C:\CMRG\bases`: base SQLite, archivos y sesión guardada de Compras 
 
 **cmrg-visor**: tablero, ficha, visor de documentos y go / no-go de los expedientes que descarga **cmrg-bases**.
 
-- **Backend:** Spring Boot 3.5.16, Java 17. Lee `C:\CMRG\bases\cmrg_bases.db` y `C:\CMRG\bases\blobs` en **solo lectura**: no cambia nada de cmrg-bases.
+- **Backend:** Spring Boot 3.5.16, Java 17. Lee `C:\CMRG\bases\cmrg_bases.db` y `C:\CMRG\bases\blobs` en **solo lectura**: no cambia nada de cmrg-bases. Las decisiones del equipo van en una base propia, `C:\CMRG\bases\visor_decisiones.db`, que se crea sola.
 - **Frontend:** Angular 21 (standalone, signals). Angular 22 pide Node 24.15 o más; esta PC tiene 24.14.1.
 - **Acceso:** escucha solo en `127.0.0.1:8086`. **No tiene inicio de sesión**, así que no hay que abrirlo a la red tal cual.
 
@@ -49,10 +49,32 @@ npx ng build
 | Ruta | Qué da |
 |---|---|
 | `GET /api/v1/resumen` | Conteos del tablero y los valores de cada filtro |
-| `GET /api/v1/expedientes?q&portal&estado&unidad&especialidad&expediente&dictamen&vigentes&venceEnDias` | Lista ordenada: vigentes por fecha de presentación más próxima |
+| `GET /api/v1/expedientes?q&portal&estado&unidad&especialidad&expediente&dictamen&decision&vigentes&venceEnDias&tocaSeguimiento` | Lista ordenada: vigentes por fecha de presentación más próxima |
 | `GET /api/v1/expedientes/{id}` | Ficha: datos, go / no-go, cronograma, documentos, datos del portal, historial |
 | `GET /api/v1/documentos/{id}/archivo[?descargar=true]` | El archivo verificado. Solo un PDF se abre en el navegador; lo demás se descarga. Solo sirve rutas dentro de la carpeta de blobs |
 | `GET /api/v1/reglas` | Reglas go / no-go vigentes |
+| `GET /api/v1/expedientes/{id}/seguimiento` | Decisión, notas e historial de cambios |
+| `PUT /api/v1/expedientes/{id}/decision` | Guarda la decisión (JSON: estado, responsable, motivo, proximaAccion, fechaSeguimiento aaaa-mm-dd, autor) |
+| `POST /api/v1/expedientes/{id}/notas` | Agrega una nota (JSON: texto, autor) |
+
+Las escrituras solo aceptan JSON, desde esta PC (`127.0.0.1`/`localhost`) y sin `Origin` de otro sitio.
+
+## Decisiones
+
+El go / no-go es automático; la **decisión** la registra una persona en la ficha de cada procedimiento:
+
+| Estado | Significa |
+|---|---|
+| Sin revisar | Nadie lo ha visto |
+| En análisis | Alguien revisa las bases |
+| Participamos | Se prepara la propuesta |
+| No participamos | Descartado; **el motivo es obligatorio** |
+| Presentada | Propuesta entregada |
+| Ganada / Perdida | Resultado del fallo |
+
+Cada decisión lleva responsable, próxima acción con fecha de seguimiento y notas. Cada cambio queda en el historial con quién y cuándo. Sin inicio de sesión, el nombre se pide una vez y se guarda en el navegador: sirve para el historial, no es una identificación segura.
+
+La decisión se liga al procedimiento por **portal + número**, así sobrevive aunque cmrg-bases vuelva a crear su base. El tablero cuenta las vigentes por decisión, avisa de los seguimientos que tocan hoy y ya no marca como urgente lo que tiene decisión firme.
 
 ## Go / no-go
 

@@ -5,6 +5,33 @@ import { Observable } from 'rxjs';
 export type ResultadoRegla = 'PASA' | 'REVISAR' | 'FALLA' | 'INFO';
 export type ResultadoDictamen = 'CONVIENE' | 'REVISAR' | 'NO_CONVIENE';
 
+export type EstadoDecision =
+  'SIN_REVISAR' | 'EN_ANALISIS' | 'PARTICIPAMOS' | 'NO_PARTICIPAMOS' | 'PRESENTADA' | 'GANADA' | 'PERDIDA';
+
+export interface Seguimiento {
+  estado: EstadoDecision;
+  responsable: string | null;
+  motivo: string | null;
+  proximaAccion: string | null;
+  /** aaaa-mm-dd */
+  fechaSeguimiento: string | null;
+  actualizado: string;
+  actualizadoPor: string;
+}
+
+export interface CambioDecision {
+  estado: EstadoDecision;
+  responsable: string | null;
+  motivo: string | null;
+  proximaAccion: string | null;
+  fechaSeguimiento: string | null;
+  autor: string;
+}
+
+export interface Nota { id: number; texto: string; autor: string; creada: string; }
+export interface Movimiento { campo: string; antes: string | null; despues: string | null; autor: string; cuando: string; }
+export interface Historial { decision: Seguimiento | null; notas: Nota[]; movimientos: Movimiento[]; }
+
 export interface Regla { nombre: string; resultado: ResultadoRegla; motivo: string; }
 export interface Dictamen { resultado: ResultadoDictamen; motivo: string; reglas: Regla[]; }
 
@@ -33,6 +60,7 @@ export interface Expediente {
   url: string | null;
   actualizado: string | null;
   dictamen: Dictamen;
+  seguimiento: Seguimiento | null;
 }
 
 export interface Documento {
@@ -74,6 +102,8 @@ export interface Resumen {
   completos: number;
   porVencer: number;
   urgentes: number;
+  seguimientosHoy: number;
+  decisionVigentes: Conteo;
   dictamenVigentes: Conteo;
   porPortal: Conteo;
   porEstado: Conteo;
@@ -102,6 +132,8 @@ export interface Filtros {
   dictamen?: string;
   vigentes?: boolean;
   venceEnDias?: number;
+  decision?: string;
+  tocaSeguimiento?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -123,6 +155,18 @@ export class Api {
 
   detalle(id: number): Observable<Detalle> {
     return this.http.get<Detalle>(`${this.base}/expedientes/${id}`);
+  }
+
+  seguimiento(id: number): Observable<Historial> {
+    return this.http.get<Historial>(`${this.base}/expedientes/${id}/seguimiento`);
+  }
+
+  decidir(id: number, cambio: CambioDecision): Observable<Seguimiento> {
+    return this.http.put<Seguimiento>(`${this.base}/expedientes/${id}/decision`, cambio);
+  }
+
+  anotar(id: number, texto: string, autor: string): Observable<Nota> {
+    return this.http.post<Nota>(`${this.base}/expedientes/${id}/notas`, { texto, autor });
   }
 
   reglas(): Observable<Reglas> {

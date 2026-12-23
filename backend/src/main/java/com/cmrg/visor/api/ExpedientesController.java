@@ -3,7 +3,10 @@ package com.cmrg.visor.api;
 import com.cmrg.visor.dominio.Detalle;
 import com.cmrg.visor.dominio.Expediente;
 import com.cmrg.visor.dominio.ExpedienteService;
+import com.cmrg.visor.dominio.Fechas;
 import com.cmrg.visor.dominio.GoNoGo;
+import com.cmrg.visor.dominio.Seguimiento;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,9 +43,11 @@ public class ExpedientesController {
                                   @RequestParam(required = false) String expediente,
                                   @RequestParam(required = false) String dictamen,
                                   @RequestParam(required = false) Boolean vigentes,
-                                  @RequestParam(required = false) Integer venceEnDias) {
+                                  @RequestParam(required = false) Integer venceEnDias,
+                                  @RequestParam(required = false) String decision,
+                                  @RequestParam(required = false) Boolean tocaSeguimiento) {
         return servicio.buscar(new ExpedienteService.Filtro(q, portal, estado, unidad, especialidad, expediente,
-                dictamen, vigentes, venceEnDias));
+                dictamen, vigentes, venceEnDias, decision, tocaSeguimiento));
     }
 
     @GetMapping("/expedientes/{id}")
@@ -62,9 +67,14 @@ public class ExpedientesController {
         r.put("completos", todos.stream().filter(e -> "COMPLETO".equals(e.estadoExpediente())).count());
         r.put("porVencer", vigentes.stream()
                 .filter(e -> e.diasRestantes() != null && e.diasRestantes() <= 7).count());
-        // Vencen en 2 días o menos y nadie ha descartado: lo que hay que decidir ya.
+        // Vencen en 2 días o menos, el pre-filtro no los descarta y nadie ha decidido: lo que hay que decidir ya.
         r.put("urgentes", vigentes.stream().filter(e -> e.diasRestantes() != null && e.diasRestantes() <= 2
-                && !"NO_CONVIENE".equals(e.dictamen().resultado())).count());
+                && !"NO_CONVIENE".equals(e.dictamen().resultado()) && Seguimiento.porDecidir(e.seguimiento()))
+                .count());
+        LocalDate hoy = Fechas.ahora().toLocalDate();
+        r.put("seguimientosHoy", todos.stream()
+                .filter(e -> e.seguimiento() != null && e.seguimiento().tocaSeguimiento(hoy)).count());
+        r.put("decisionVigentes", contar(vigentes, e -> Seguimiento.estadoDe(e.seguimiento()).name()));
         r.put("dictamenVigentes", contar(vigentes, e -> e.dictamen().resultado()));
         r.put("porPortal", contar(todos, Expediente::portal));
         r.put("porEstado", contar(todos, Expediente::estado));

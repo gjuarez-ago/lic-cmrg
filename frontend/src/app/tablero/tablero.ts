@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { Api, Conteo, Expediente, Filtros, Resumen } from '../api';
+import { DECISIONES, DecisionChip, fechaCorta, textoDecision } from '../comun/decision';
 import { EstadoChip, PlazoChip } from '../comun/dictamen';
 import { etiqueta, tamano } from '../comun/etiquetas';
 
@@ -10,7 +11,7 @@ type Carga = { estado: 'cargando' } | { estado: 'listo'; filas: Expediente[] } |
 type Vista = 'tarjetas' | 'tabla';
 type Orden = 'presentacion' | 'dictamen' | 'publicacion' | 'numero';
 
-const CAMPOS = ['q', 'portal', 'estado', 'unidad', 'especialidad', 'expediente', 'dictamen'] as const;
+const CAMPOS = ['q', 'portal', 'estado', 'unidad', 'especialidad', 'expediente', 'dictamen', 'decision'] as const;
 const PESO_DICTAMEN: Record<string, number> = { CONVIENE: 0, REVISAR: 1, NO_CONVIENE: 2 };
 
 function leerFiltros(p: ParamMap): Filtros {
@@ -22,6 +23,7 @@ function leerFiltros(p: ParamMap): Filtros {
   f.vigentes = p.get('vigentes') !== '0';
   const d = p.get('venceEnDias');
   if (d && !isNaN(+d)) f.venceEnDias = +d;
+  if (p.get('tocaSeguimiento') === '1') f.tocaSeguimiento = true;
   return f;
 }
 
@@ -34,7 +36,7 @@ function clave(fecha: string | null): number {
 
 @Component({
   selector: 'app-tablero',
-  imports: [RouterLink, EstadoChip, PlazoChip],
+  imports: [RouterLink, EstadoChip, PlazoChip, DecisionChip],
   templateUrl: './tablero.html',
 })
 export class Tablero {
@@ -44,6 +46,8 @@ export class Tablero {
 
   protected readonly etiqueta = etiqueta;
   protected readonly tamano = tamano;
+  protected readonly decisiones = DECISIONES;
+  protected readonly fechaCorta = fechaCorta;
 
   protected readonly filtros = toSignal(this.route.queryParamMap.pipe(map(leerFiltros)), { requireSync: true });
   protected readonly resumen = signal<Resumen | null>(null);
@@ -86,7 +90,7 @@ export class Tablero {
 
   protected readonly hayFiltros = computed(() => {
     const f = this.filtros();
-    return CAMPOS.some(c => !!f[c]) || f.venceEnDias != null || f.vigentes === false;
+    return CAMPOS.some(c => !!f[c]) || f.venceEnDias != null || f.vigentes === false || !!f.tocaSeguimiento;
   });
 
   constructor() {
@@ -141,12 +145,15 @@ export class Tablero {
   /** CSV con BOM y punto y coma: Excel en español lo abre con acentos y columnas bien. */
   protected exportar(): void {
     const encabezado = ['Número', 'Portal', 'Procedimiento', 'Dependencia', 'Entidad', 'Municipio', 'Unidad',
-      'Especialidad', 'Tipo', 'Presentación', 'Días restantes', 'Bases', 'Archivos', 'Dictamen', 'Motivo', 'Enlace'];
+      'Especialidad', 'Tipo', 'Presentación', 'Días restantes', 'Bases', 'Archivos', 'Dictamen', 'Motivo',
+      'Decisión', 'Responsable', 'Próxima acción', 'Seguimiento', 'Motivo de la decisión', 'Enlace'];
     const filas = this.filas().map(e => [
       e.numero, etiqueta(e.portal), e.titulo, e.dependencia, etiqueta(e.estado), e.municipio, etiqueta(e.unidad),
       etiqueta(e.especialidad), e.tipoProcedimiento, e.fechaLimiteTexto, e.vencido ? 'Vencido' : e.diasRestantes,
       etiqueta(e.estadoExpediente), e.docsEsperados != null ? `${e.docsObtenidos ?? 0} de ${e.docsEsperados}` : '',
-      etiqueta(e.dictamen.resultado), e.dictamen.motivo, e.url,
+      etiqueta(e.dictamen.resultado), e.dictamen.motivo,
+      textoDecision(e.seguimiento?.estado ?? 'SIN_REVISAR'), e.seguimiento?.responsable, e.seguimiento?.proximaAccion,
+      fechaCorta(e.seguimiento?.fechaSeguimiento), e.seguimiento?.motivo, e.url,
     ]);
     const celda = (v: unknown) => {
       const s = v == null ? '' : String(v);

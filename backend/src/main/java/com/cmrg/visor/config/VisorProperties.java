@@ -5,7 +5,8 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("visor")
-public record VisorProperties(Path baseDatos, Path blobs, String frontend, Reglas reglas) {
+/** decisiones: base propia del visor (decisiones, notas, historial); la de cmrg-bases solo se lee. */
+public record VisorProperties(Path baseDatos, Path blobs, String frontend, Reglas reglas, Path decisiones) {
 
     public record Reglas(
             List<String> unidadesActivas,

@@ -28,3 +28,7 @@ visor:
     dias-minimos: 5
     # Si el estatus del portal contiene alguna de estas palabras, no conviene.
     estatus-descartados: [CANCELAD, DESIERT, SUSPENDID, CONCLUID, ADJUDICAD]
+
+  # Decisiones, notas e historial del visor. Base propia (la de cmrg-bases no se toca).
+  # Se crea sola la primera vez.
+  decisiones: C:/CMRG/bases/visor_decisiones.db

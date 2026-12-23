@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -30,16 +31,29 @@ public class ExpedienteService {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final GoNoGo goNoGo;
+    private final Seguimientos seguimientos;
 
-    public ExpedienteService(JdbcTemplate jdbc, ObjectMapper json, GoNoGo goNoGo) {
+    public ExpedienteService(JdbcTemplate jdbc, ObjectMapper json, GoNoGo goNoGo, Seguimientos seguimientos) {
         this.jdbc = jdbc;
         this.json = json;
         this.goNoGo = goNoGo;
+        this.seguimientos = seguimientos;
     }
 
     public List<Expediente> todos() {
         LocalDateTime ahora = Fechas.ahora();
-        return jdbc.query("SELECT " + COLUMNAS + " FROM oportunidad", (rs, i) -> leer(rs, ahora).expediente);
+        Map<String, Seguimiento> decisiones = seguimientos.todas();
+        return jdbc.query("SELECT " + COLUMNAS + " FROM oportunidad", (rs, i) -> leer(rs, ahora).expediente)
+                .stream().map(e -> e.conSeguimiento(decisiones.get(Seguimientos.clave(e.portal(), e.numero()))))
+                .toList();
+    }
+
+    /** Solo los datos del expediente (sin documentos ni cronograma). */
+    public Optional<Expediente> uno(long id) {
+        LocalDateTime ahora = Fechas.ahora();
+        return jdbc.query("SELECT " + COLUMNAS + " FROM oportunidad WHERE id = ?",
+                (rs, i) -> leer(rs, ahora).expediente, id).stream().findFirst()
+                .map(e -> e.conSeguimiento(seguimientos.de(e.portal(), e.numero()).orElse(null)));
     }
 
     public List<Expediente> buscar(Filtro f) {
@@ -52,8 +66,10 @@ public class ExpedienteService {
                 (rs, i) -> leer(rs, ahora), id);
         if (filas.isEmpty()) return Optional.empty();
         Fila f = filas.get(0);
+        Expediente e = f.expediente.conSeguimiento(
+                seguimientos.de(f.expediente.portal(), f.expediente.numero()).orElse(null));
         Map<String, String> datos = datosPortal(f.meta);
-        return Optional.of(new Detalle(f.expediente, cronograma(datos, ahora), datos, gruposAnexos(f.meta),
+        return Optional.of(new Detalle(e, cronograma(datos, ahora), datos, gruposAnexos(f.meta),
                 documentos(id), eventos(id), mapa(f.meta.get("clasificacion"))));
     }
 
@@ -122,6 +138,7 @@ public class ExpedienteService {
                 (Integer) rs.getObject("docs_obtenidos"),
                 primero(rs.getString("url"), meta.get("url_oficial")),
                 rs.getString("actualizado"),
+                null,
                 null);
         return new Fila(e.conDictamen(goNoGo.evaluar(e)), meta);
     }
@@ -221,12 +238,17 @@ public class ExpedienteService {
 
     /** Filtros del tablero; null o vacío = sin filtro. */
     public record Filtro(String q, String portal, String estado, String unidad, String especialidad,
-                         String expediente, String dictamen, Boolean vigentes, Integer venceEnDias) {
+                         String expediente, String dictamen, Boolean vigentes, Integer venceEnDias,
+                         String decision, Boolean tocaSeguimiento) {
         Predicate<Expediente> predicado() {
             String texto = Fechas.normalizar(q);
+            LocalDate hoy = Fechas.ahora().toLocalDate();
             return e -> igual(portal, e.portal()) && igual(estado, e.estado()) && igual(unidad, e.unidad())
                     && igual(especialidad, e.especialidad()) && igual(expediente, e.estadoExpediente())
                     && igual(dictamen, e.dictamen().resultado())
+                    && igual(decision, Seguimiento.estadoDe(e.seguimiento()).name())
+                    && (!Boolean.TRUE.equals(tocaSeguimiento)
+                        || (e.seguimiento() != null && e.seguimiento().tocaSeguimiento(hoy)))
                     && (!Boolean.TRUE.equals(vigentes) || !e.vencido())
                     && (venceEnDias == null || (!e.vencido() && e.diasRestantes() != null && e.diasRestantes() <= venceEnDias))
                     && (texto.isEmpty() || Fechas.normalizar(String.join(" ", nn(e.numero()), nn(e.titulo()),
