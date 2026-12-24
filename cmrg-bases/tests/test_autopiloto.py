@@ -119,7 +119,7 @@ def test_pc_despierta_solo_durante_la_pasada(settings, busqueda, monkeypatch):
     despierta = ap.ES_CONTINUOUS | ap.ES_SYSTEM_REQUIRED | ap.ES_DISPLAY_REQUIRED
     vistos = []
 
-    async def espia(motor, inf):
+    async def espia(motor, inf, hasta):
         # Windows devuelve el estado anterior: así se comprueba el real, no una simulación.
         vistos.append(ap._estado_energia(despierta))
         raise RuntimeError("falla a media pasada")
@@ -128,6 +128,80 @@ def test_pc_despierta_solo_durante_la_pasada(settings, busqueda, monkeypatch):
     assert ap.ejecutar(settings, notificar=False).errores
     assert vistos == [despierta]
     assert ap._estado_energia(ap.ES_CONTINUOUS) == ap.ES_CONTINUOUS  # se liberó aun con el fallo
+
+
+def _expediente(archivos):
+    async def guion(ref, s):
+        inv = [DocEsperado("G", n) for n in archivos]
+        if s.sin_cambios(s.huella(inv, len(inv))):
+            return Resultado(len(inv), len(inv), {}, inv, sin_cambios=True)
+        s.registrar_inventario(inv)
+        for d in inv:
+            if not s.ya_verificado(d):
+                await s.guardar(Captura(contenido=pdf_bytes(d.nombre)), d)
+        return Resultado(len(inv), s.contar_verificados(inv), {}, inv)
+    return guion
+
+
+def _envejecer(settings, horas=48):
+    t = (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat(timespec="milliseconds")
+    db = Motor(settings).db
+    db.cx.execute("UPDATE oportunidad SET ultima_revision = ?, cambio_detectado = NULL", (t,))
+    db.cx.execute("UPDATE trabajo SET creado = ?", (t,))
+
+
+def test_adenda_en_expediente_completo(settings, busqueda):
+    archivos = ["conv.pdf"]
+    GUIONES["N"] = _expediente(archivos)
+    busqueda["falso_a"] = [_h("N", 10)]
+    inf = ap.ejecutar(settings, notificar=False)
+    assert inf.descargados == 1 and not inf.cambios
+    assert ap.ejecutar(settings, notificar=False).revisiones == 0  # recién revisado
+    _envejecer(settings)
+    inf = ap.ejecutar(settings, notificar=False)  # toca revisar, sin novedades
+    assert (inf.revisiones, inf.resultados, inf.cambios) == (1, {"SIN_CAMBIOS": 1}, [])
+    _envejecer(settings)
+    archivos.append("adenda.pdf")
+    inf = ap.ejecutar(settings, notificar=False)
+    assert inf.revisiones == 1 and len(inf.cambios) == 1 and "N" in inf.cambios[0]
+    op = Motor(settings).db.buscar_oportunidad("falso_a", "N")
+    assert (op["estado_expediente"], op["docs_obtenidos"]) == ("COMPLETO", 2)
+
+
+def test_cambio_de_fecha_se_revisa_ya_y_se_avisa(settings, busqueda):
+    GUIONES["N"] = _expediente(["conv.pdf"])
+    busqueda["falso_a"] = [_h("N", 5)]
+    ap.ejecutar(settings, notificar=False)
+    busqueda["falso_a"] = [_h("N", 9)]
+    inf = ap.ejecutar(settings, notificar=False)
+    assert inf.revisiones == 1 and "apertura pasó de" in inf.cambios[0]
+
+
+def test_revisiones_no_se_comen_el_limite(tmp_path, busqueda):
+    s = cargar(escribir_config(tmp_path, {"falso_a": {"proteccion": {"limite_diario": 6}}}))
+    hs = [_h(f"N{i}", 10) for i in range(5)]
+    GUIONES.update({h.numero: _expediente(["a.pdf"]) for h in hs})
+    busqueda["falso_a"] = hs
+    assert ap.ejecutar(s, notificar=False).descargados == 5
+    _envejecer(s)
+    motor, portal = Motor(s), s.portal("falso_a")
+    assert ap.encolar_revisiones(motor, portal, hs)[0] == 2
+    assert ap.encolar_revisiones(motor, portal, hs)[0] == 0
+
+
+def test_pasada_cortada_y_tiempo_maximo(settings, busqueda, monkeypatch):
+    GUIONES["N"] = _ok
+    busqueda["falso_a"] = [_h("N", 3)]
+    marca = settings.datos / "autopiloto_en_curso.txt"
+    marca.parent.mkdir(parents=True, exist_ok=True)
+    marca.write_text("24/12/2026 09:00", encoding="utf-8")
+    monkeypatch.setattr(ap, "DURACION_MAX", timedelta(0))
+    inf = ap.ejecutar(settings, notificar=False)
+    assert inf.descargados == 0 and not marca.exists()
+    assert any("24/12/2026 09:00" in n for n in inf.notas) and any("tiempo máximo" in n for n in inf.notas)
+    monkeypatch.undo()
+    monkeypatch.setattr(ap, "CON_BUSQUEDA", ())
+    assert ap.ejecutar(settings, notificar=False).descargados == 1
 
 
 def test_sin_sesion_se_omite_y_avisa(tmp_path, busqueda, monkeypatch):

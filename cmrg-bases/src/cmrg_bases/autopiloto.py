@@ -24,7 +24,7 @@ from .busqueda import Hallazgo, buscar
 from .config import Portal, Settings
 from .db import ahora
 from .guardia import CDMX
-from .motor import Motor
+from .motor import CandadoProceso, Motor
 from .navegador import leer_estado_sesion
 
 log = logging.getLogger("cmrg_bases.autopiloto")
@@ -33,14 +33,21 @@ CON_BUSQUEDA = ("comprasmx", "cfe")
 COMPLETOS = ("COMPLETO", "VERIFICADO_SIN_CONTEO")
 DESCANSO_FALLIDO = timedelta(hours=20)  # un expediente que falló no se vuelve a intentar el mismo día
 PRIORIDAD_MANUAL = 100                  # la que usa `descargar`: el autopiloto nunca la toca
+REVISION_CADA = timedelta(hours=40)     # cada cuánto se vuelve a mirar un expediente completo
+PARTE_REVISIONES = 3                    # las revisiones usan a lo más 1/3 del límite diario del portal
+# Windows corta la tarea a las 4 h (programar_autopiloto.ps1) y un trabajo dura 1 h como máximo:
+# a las 3 h se deja de tomar trabajos, para que siempre alcance a organizar y avisar.
+DURACION_MAX = timedelta(hours=3)
 CAMPO_APERTURA = "Fecha de presentación y apertura de proposiciones"
 
 
 @dataclass
 class Informe:
     nuevos: int = 0
+    revisiones: int = 0
     vencidos: int = 0
     resultados: dict[str, int] = field(default_factory=dict)
+    cambios: list[str] = field(default_factory=list)    # adendas y fechas movidas
     notas: list[str] = field(default_factory=list)
     atencion: list[str] = field(default_factory=list)   # necesita a una persona
     errores: list[str] = field(default_factory=list)
@@ -52,12 +59,14 @@ class Informe:
     def texto(self) -> str:
         lineas = [f"Autopiloto CMRG - {datetime.now(CDMX):%d/%m/%Y %H:%M} (CDMX)",
                   f"Nuevos en cola: {self.nuevos}",
-                  f"Expedientes descargados: {self.descargados}"]
+                  f"Expedientes descargados: {self.descargados}",
+                  f"Completos puestos a revisión por adendas: {self.revisiones}"]
         if self.resultados:
             lineas.append("Resultados: " + ", ".join(f"{k}={v}" for k, v in sorted(self.resultados.items())))
         if self.vencidos:
             lineas.append(f"Retirados de la cola porque ya pasó su apertura: {self.vencidos}")
-        for titulo, grupo in (("NECESITA ATENCIÓN", self.atencion), ("Errores", self.errores), ("Notas", self.notas)):
+        for titulo, grupo in (("CAMBIOS EN LAS BASES", self.cambios), ("NECESITA ATENCIÓN", self.atencion), ("Errores", self.errores),
+                              ("Notas", self.notas)):
             if grupo:
                 lineas += ["", f"{titulo}:"] + [f"  - {x}" for x in grupo]
         return "\n".join(lineas) + "\n"
@@ -165,6 +174,57 @@ def encolar_hallazgos(motor: Motor, portal: Portal, hallazgos: list[Hallazgo],
     return nuevos
 
 
+def _revisiones_hoy(motor: Motor, codigo: str, momento: datetime) -> int:
+    """Trabajos creados hoy (CDMX) para expedientes que ya se habían completado antes."""
+    dia = momento.astimezone(CDMX).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    return int(motor.db.cx.execute(
+        """SELECT COUNT(*) AS n FROM trabajo t WHERE t.portal = ? AND t.creado >= ? AND EXISTS (
+             SELECT 1 FROM trabajo p WHERE p.portal = t.portal AND p.numero = t.numero
+                AND p.id < t.id AND p.estado = 'COMPLETO')""",
+        (codigo, dia.isoformat(timespec="milliseconds"))).fetchone()["n"])
+
+
+def _sin_numeracion(fila: dict) -> dict:
+    return {k: v for k, v in fila.items() if k != "Núm."}  # la posición en la lista cambia sola
+
+
+def encolar_revisiones(motor: Motor, portal: Portal, hallazgos: list[Hallazgo],
+                       momento: datetime | None = None) -> tuple[int, list[str]]:
+    """Vuelve a mirar los expedientes completos que siguen vigentes, por si hay adendas. Si el
+    inventario no cambió, el conector no baja nada. Van primero los que cambiaron en la lista
+    del portal (estatus o fechas) y luego los que llevan más tiempo sin revisarse."""
+    momento = momento or datetime.now(timezone.utc)
+    limite = portal.proteccion.limite_diario if portal.proteccion else None
+    cupo = max(1, (limite or 60) // PARTE_REVISIONES) - _revisiones_hoy(motor, portal.codigo, momento)
+    candidatos, avisos = [], []
+    for h in hallazgos:
+        op = motor.db.buscar_oportunidad(portal.codigo, h.numero)
+        apertura = fecha_apertura(h.apertura)
+        if not op or op["estado_expediente"] not in COMPLETOS or (apertura and apertura <= momento):
+            continue
+        if _fallo_reciente(motor, portal.codigo, h.numero, momento):
+            continue
+        antes = json.loads(op["metadatos"] or "{}").get("busqueda") or {}
+        cambio = bool(antes) and _sin_numeracion(antes) != _sin_numeracion(h.crudo)
+        revisado = op["ultima_revision"] or ""
+        if cambio or not revisado or momento - datetime.fromisoformat(revisado) >= REVISION_CADA:
+            candidatos.append((not cambio, revisado, h, antes.get(CAMPO_APERTURA)))
+    candidatos.sort(key=lambda c: c[:2])
+    nuevas = 0
+    # Lo que no cabe hoy no se registra: así su cambio se sigue notando en la próxima búsqueda.
+    for _, _, h, apertura_antes in candidatos[:max(0, cupo)]:
+        if registrar_hallazgo(motor, portal, h, momento=momento):
+            nuevas += 1
+            if apertura_antes and h.apertura and apertura_antes != h.apertura:
+                avisos.append(f"{h.numero}: la apertura pasó de {apertura_antes} a {h.apertura}")
+    return nuevas, avisos
+
+
+def cambios_desde(motor: Motor, inicio: str) -> list[str]:
+    return [f"{f['numero']} ({f['portal']}): cambió la lista de documentos" for f in motor.db.cx.execute(
+        "SELECT portal, numero FROM oportunidad WHERE cambio_detectado >= ? ORDER BY portal, numero", (inicio,))]
+
+
 def retirar_vencidos(motor: Motor, momento: datetime | None = None) -> int:
     """Cancela lo que la búsqueda encoló y cuya apertura ya pasó: el portal ya no lo lista, y
     cada intento sería un fallo que acerca el freno. No toca lo capturado a mano ni con URL."""
@@ -191,7 +251,7 @@ def estados_cobertura(clasificador) -> list[str]:
 
 
 # ---------------------------------------------------------------------- pasada completa
-async def _pasada(motor: Motor, inf: Informe) -> None:
+async def _pasada(motor: Motor, inf: Informe, hasta: datetime) -> None:
     descargables = []
     for portal in motor.settings.portales.values():
         if not portal.habilitado:
@@ -214,6 +274,9 @@ async def _pasada(motor: Motor, inf: Informe) -> None:
             try:
                 hallazgos = await buscar(portal, estados_cobertura(motor.clasificador), motor.clasificador)
                 inf.nuevos += encolar_hallazgos(motor, portal, hallazgos)
+                revisiones, avisos = encolar_revisiones(motor, portal, hallazgos)
+                inf.revisiones += revisiones
+                inf.cambios += avisos
                 inf.notas.append(f"{portal.nombre}: {len(hallazgos)} vigentes en la cobertura")
             except Exception as e:  # noqa: BLE001 - un portal caído no detiene a los demás ni a la cola
                 log.exception("Falló la búsqueda en %s", portal.codigo)
@@ -223,7 +286,9 @@ async def _pasada(motor: Motor, inf: Informe) -> None:
     inf.vencidos = retirar_vencidos(motor)
     if not descargables:
         return
-    inf.resultados = await motor.correr([p.codigo for p in descargables], continuo=True)
+    inf.resultados = await motor.correr([p.codigo for p in descargables], continuo=True, hasta=hasta)
+    if datetime.now(timezone.utc) >= hasta:
+        inf.notas.append("Se llegó al tiempo máximo; lo pendiente sigue en la próxima pasada.")
     for portal in descargables:
         problema = problema_sesion(motor, portal)
         freno = motor.guardia.freno_vigente(portal.codigo)
@@ -232,8 +297,11 @@ async def _pasada(motor: Motor, inf: Informe) -> None:
                                 "con la cuenta y cierra la ventana.")
         elif freno:
             inf.atencion.append(f"{portal.nombre} se frenó: {freno['motivo']}")
-    if inf.resultados.get("ESPERANDO_OPERADOR") and not inf.atencion:
-        inf.atencion.append("Hay expedientes que esperan a una persona. Revisa: cmrg-bases estado --detalle")
+    # Si la persona entró a media pasada, los que esperaban se reanudan solos en la siguiente.
+    esperan = [t for p in descargables for t in motor.cola.listar(["ESPERANDO_OPERADOR"], p.codigo, 1000)
+               if not (p.sesion_guardada and t["actualizado"] < _iniciada(motor.settings, p.codigo))]
+    if esperan and not inf.atencion:
+        inf.atencion.append(f"{len(esperan)} expediente(s) esperan a una persona. Revisa: cmrg-bases estado --detalle")
 
 
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
@@ -263,20 +331,31 @@ def pc_despierta():
 
 
 def ejecutar(settings: Settings, notificar: bool = True) -> Informe:
-    with pc_despierta():
-        return _ejecutar(settings, notificar)
+    with CandadoProceso(settings.datos / ".autopiloto.lock"), pc_despierta():
+        # Existe solo mientras hay una pasada en marcha: si aparece sin ella, es que se cortó.
+        # También lo lee scripts/vigia_autopiloto.ps1.
+        marca = settings.datos / "autopiloto_en_curso.txt"
+        cortada = marca.read_text(encoding="utf-8").strip() if marca.exists() else None
+        marca.write_text(f"{datetime.now(CDMX):%d/%m/%Y %H:%M}", encoding="utf-8")
+        inf = _ejecutar(settings, notificar, cortada)
+        marca.unlink(missing_ok=True)
+        return inf
 
 
-def _ejecutar(settings: Settings, notificar: bool) -> Informe:
+def _ejecutar(settings: Settings, notificar: bool, cortada: str | None = None) -> Informe:
     from .organizar import construir_vistas, generar_indice
 
     motor = Motor(settings)
     inf = Informe()
+    inicio = ahora()
+    if cortada:
+        inf.notas.append(f"La pasada del {cortada} se cortó antes de terminar; esta retoma lo pendiente.")
     try:
-        asyncio.run(_pasada(motor, inf))
+        asyncio.run(_pasada(motor, inf, datetime.now(timezone.utc) + DURACION_MAX))
     except Exception as e:  # noqa: BLE001 - corre sin nadie mirando: todo fallo debe llegar al aviso
         log.exception("El autopiloto se interrumpió")
         inf.errores.append(str(e) or type(e).__name__)
+    inf.cambios += cambios_desde(motor, inicio)
     try:
         construir_vistas(settings, motor.db)
         generar_indice(settings, motor.db)
@@ -286,10 +365,12 @@ def _ejecutar(settings: Settings, notificar: bool) -> Informe:
     texto = inf.texto()
     (settings.datos / "autopiloto_ultimo.txt").write_text(texto, encoding="utf-8")
     log.info("%s", texto)
-    if notificar and (inf.atencion or inf.errores or inf.descargados):
+    if notificar and (inf.atencion or inf.errores or inf.descargados or inf.cambios):
         titulo = "CMRG Bases: necesita atención" if inf.atencion or inf.errores else "CMRG Bases"
-        detalle = (inf.atencion + inf.errores)[:1]
-        avisar(titulo, " ".join([f"{inf.descargados} expediente(s) descargados."] + detalle))
+        partes = [f"{inf.descargados} expediente(s) descargados."]
+        if inf.cambios:
+            partes.append(f"{len(inf.cambios)} cambio(s) en bases que ya tenías.")
+        avisar(titulo, " ".join(partes + (inf.atencion + inf.errores)[:1]))
     return inf
 
 

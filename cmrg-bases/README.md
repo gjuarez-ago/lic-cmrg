@@ -23,6 +23,11 @@ descargas ni topar con rutas largas. La carpeta de datos se cambia en
 
 En los ejemplos, `cmrg-bases` = `C:\CMRG\venv-bases\Scripts\cmrg-bases.exe`.
 
+## Autopiloto
+
+Busca, descarga, organiza y avisa solo, de lunes a viernes. Se activa con
+`scripts\programar_autopiloto.ps1`; la guía está en [docs/autopiloto.md](docs/autopiloto.md).
+
 ## Uso diario
 
 ```powershell
@@ -43,6 +48,7 @@ cmrg-bases buscar --portal comprasmx [--entidad COL ...] [--encolar]
 cmrg-bases frenos [--liberar PORTAL]   # protecciones: uso de hoy, horario, freno vigente
 cmrg-bases iniciar-sesion --portal comprasmx --url "https://comprasmx.buengobierno.gob.mx/contrataciones/#/licitante/lista-procedimientos"
                                        # entras tú (reCAPTCHA incluido) y cierras la ventana; se guarda la sesión, no la contraseña
+cmrg-bases autopiloto                  # pasada completa ahora mismo
 cmrg-bases organizar                   # regenera carpetas e índice Excel
 cmrg-bases verificar                   # integridad SHA-256 de todo el almacén
 ```
@@ -79,6 +85,7 @@ cualquier momento. Con `modo: enlaces` usa hardlinks: no ocupa espacio extra.
 | Sesión | `sesion.py` | Único camino a disco/BD: valida, guarda por hash, versiona, extrae ZIP |
 | Validación | `validacion.py` | Tipo por contenido, PDF truncado, HTML de error, ZIP inseguro o bomba, nombres CP850 |
 | Clasificación | `clasificacion.py` | Estado, unidad, especialidad y tipo de documento por reglas |
+| Autopiloto | `autopiloto.py` | Pasada sin supervisión: urgencia, adendas, sesión caducada, resumen y aviso |
 | Organización | `organizar.py` | Vistas por carpetas e índice Excel |
 
 Reglas clave:
@@ -118,7 +125,7 @@ Incluyen pruebas con Chromium real contra un servidor local (no tocan portales o
 - Piloto de 20 expedientes por portal.
 - Confirmar portales estatales vigentes y ajustar sus YAML.
 - Catálogo oficial de especialidades y municipios autorizados de Jalisco (`clasificacion.yaml`).
-- Descubrimiento automático de licitaciones nuevas (`Conector.buscar`).
+- Descubrimiento automático en los portales estatales (Compras MX y CFE ya lo tienen).
 - Integración con el backend Spring Boot (API interna de jobs) y R2.
 
 ## Compras MX: modo licitante

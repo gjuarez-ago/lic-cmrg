@@ -97,7 +97,8 @@ class Motor:
 
     # ------------------------------------------------------------------ bucle principal
     async def correr(self, portales: list[str] | None = None, continuo: bool = False,
-                     espera_max_s: float = 30) -> dict[str, int]:
+                     espera_max_s: float = 30, hasta: datetime | None = None) -> dict[str, int]:
+        """Con `hasta`, a partir de esa hora no toma trabajos nuevos: termina los que están en curso."""
         habilitados = [c for c, p in self.settings.portales.items() if p.habilitado]
         if portales:
             desconocidos = set(portales) - set(self.settings.portales)
@@ -115,7 +116,8 @@ class Motor:
             async with PoolNavegador() as pool:
                 while True:
                     # Protecciones: horario, límite diario y freno. Un portal en pausa no toma trabajos.
-                    activos = [c for c in habilitados if self.guardia.puede_trabajar(c)]
+                    a_tiempo = hasta is None or datetime.now(timezone.utc) < hasta
+                    activos = [c for c in habilitados if a_tiempo and self.guardia.puede_trabajar(c)]
                     while len(tareas) < self.settings.concurrencia_global:
                         con_cupo = [c for c in activos if en_curso[c] < self.settings.portales[c].concurrencia]
                         trabajo = self.cola.tomar(con_cupo)

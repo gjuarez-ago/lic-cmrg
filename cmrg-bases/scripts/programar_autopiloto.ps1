@@ -1,11 +1,16 @@
 # Programa el autopiloto en Windows (lunes a viernes, 09:00, 13:00 y 16:30, hora de la PC).
 # Quitarlo:  .\scripts\programar_autopiloto.ps1 -Quitar
-param([switch]$Quitar, [string]$Python = 'C:\CMRG\venv-bases\Scripts\pythonw.exe')
+param([switch]$Quitar, [string]$Python = 'C:\CMRG\venv-bases\Scripts\pythonw.exe', [string]$Datos = 'C:\CMRG\bases')
 $ErrorActionPreference = 'Stop'
 $nombre = 'CMRG Bases Autopiloto'
+$vigia = 'CMRG Bases Vigia'
 if ($Quitar) {
-    Unregister-ScheduledTask -TaskName $nombre -Confirm:$false
-    Write-Output "Tarea eliminada: $nombre"
+    foreach ($n in $nombre, $vigia) {
+        if (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue) {
+            Unregister-ScheduledTask -TaskName $n -Confirm:$false
+            Write-Output "Tarea eliminada: $n"
+        }
+    }
     return
 }
 if (-not (Test-Path $Python)) { throw "No existe $Python" }
@@ -19,3 +24,13 @@ $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances I
 $usuario = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $nombre -Action $accion -Trigger $horas -Settings $ajustes -Principal $usuario -Description 'Busca, descarga y organiza bases de licitacion de CMRG.' -Force | Out-Null
 Write-Output "Tarea programada: $nombre"
+
+# Vigia: a las 18:30 avisa si ninguna pasada termino. Copia fuera del repositorio para que
+# siga funcionando aunque el codigo no arranque o se cambie de rama.
+$copia = Join-Path $Datos 'vigia_autopiloto.ps1'
+Copy-Item (Join-Path $PSScriptRoot 'vigia_autopiloto.ps1') $copia -Force
+$accionV = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$copia`" -Datos `"$Datos`""
+$horaV = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $dias -At '18:30'
+$ajustesV = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName $vigia -Action $accionV -Trigger $horaV -Settings $ajustesV -Principal $usuario -Description 'Avisa si el autopiloto de CMRG no termino hoy.' -Force | Out-Null
+Write-Output "Tarea programada: $vigia"

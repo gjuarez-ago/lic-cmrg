@@ -27,8 +27,13 @@ expedientes pendientes se reanudan solos.
 - Un expediente que falló se vuelve a intentar al día siguiente.
 - Se retira de la cola lo que encontró la búsqueda y cuya apertura ya pasó. Lo capturado con
   `descargar` o con URL no se toca.
-- Lo que ya está completo no se vuelve a revisar: las adendas posteriores se piden con
-  `cmrg-bases descargar --portal PORTAL --numero NUMERO`.
+- Adendas: lo completo que sigue vigente se vuelve a mirar cada dos días o antes si cambia su
+  estatus o su fecha, con a lo más un tercio del límite diario. Si hay muchos, tarda más.
+  Compras MX no publica la fecha de cada archivo: si reemplazan uno con el mismo nombre, no se
+  nota. Para bajar todo de nuevo: `cmrg-bases descargar --portal PORTAL --numero NUMERO --forzar`.
+- A las 3 horas deja de tomar expedientes nuevos, organiza y avisa.
+- A las 18:30 otra tarea, "CMRG Bases Vigia", avisa si ese día ninguna pasada terminó o si la
+  última se cortó.
 - No resuelve CAPTCHA.
 
 ## Activar, correr ahora o quitar
