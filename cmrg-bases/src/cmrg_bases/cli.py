@@ -5,6 +5,7 @@ import argparse
 import asyncio
 import csv
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -203,7 +204,7 @@ def cmd_iniciar_sesion(settings: Settings, args) -> int:
         async with PoolNavegador() as pool:
             async with pool.contexto(visible=True, sigilo=portal.sigilo, estado_sesion=ruta) as ctx:
                 page = await ctx.new_page()
-                await page.goto(args.url or portal.url_base, wait_until="domcontentloaded")
+                await page.goto(args.url or portal.extra.get("url_licitante") or portal.url_base, wait_until="domcontentloaded")
                 print(f"\n{'=' * 70}\n  Inicia sesión en {portal.nombre} en la ventana que se abrió.\n"
                       f"  Cuando termines, CIERRA la ventana. Tienes {args.minutos} min.\n{'=' * 70}\n",
                       flush=True)
@@ -222,6 +223,9 @@ def cmd_iniciar_sesion(settings: Settings, args) -> int:
         print("No se capturó ninguna sesión. Vuelve a intentarlo.")
         return 1
     escribir_estado_sesion(ruta, estado)
+    from .autopiloto import registrar_inicio_sesion
+
+    registrar_inicio_sesion(settings, portal.codigo)
     from .guardia import Guardia
 
     db, _ = _abrir(settings)
@@ -240,6 +244,7 @@ def cmd_iniciar_sesion(settings: Settings, args) -> int:
 def cmd_buscar(settings: Settings, args) -> int:
     """Lista los procedimientos vigentes de las entidades de cobertura (sin usar la cuenta)
     y, con --encolar, los pone en cola. Por defecto: estados de las unidades activas."""
+    from .autopiloto import estados_cobertura, registrar_hallazgo
     from .busqueda import buscar
     from .motor import Motor
 
@@ -254,8 +259,7 @@ def cmd_buscar(settings: Settings, args) -> int:
                 raise ErrorBases(f"Entidad no reconocida: {e!r}")
             estados.append(clave)
     else:
-        estados = [str(e).upper() for u in clasificador.unidades_activas()
-                   for e in (clasificador.unidades[u] or {}).get("estados", [])]
+        estados = estados_cobertura(clasificador)
     print(f"Buscando en {portal.nombre}, sin cuenta: {', '.join(estados)}")
     hallazgos = asyncio.run(buscar(portal, estados, clasificador))
 
@@ -271,17 +275,7 @@ def cmd_buscar(settings: Settings, args) -> int:
         print(f"  {h.estado:<4} {h.numero:<34} {h.apertura:<17} {marca:<13} {h.dependencia[:18]:<18} {h.titulo[:60]}")
         if not args.encolar or marca == "ya completo":
             continue
-        op_id = motor.db.asegurar_oportunidad(portal.codigo, h.numero, None)
-        previo = motor.db.oportunidad(op_id)
-        meta = json.loads(previo["metadatos"] or "{}")
-        meta.update({"estado": h.entidad, "busqueda": h.crudo})
-        cambios = {"metadatos": meta}
-        if h.titulo and not previo["titulo"]:
-            cambios["titulo"] = h.titulo
-        motor.db.actualizar_oportunidad(op_id, **cambios)
-        motor.clasificar(op_id)
-        _, nuevo = motor.cola.encolar(portal.codigo, h.numero, None, args.prioridad, False)
-        if nuevo:
+        if registrar_hallazgo(motor, portal, h, args.prioridad):
             nuevos += 1
         else:
             ya += 1
@@ -291,6 +285,16 @@ def cmd_buscar(settings: Settings, args) -> int:
     else:
         print("Para ponerlos en cola: agrega --encolar")
     return 0
+
+
+def cmd_autopiloto(settings: Settings, args) -> int:
+    """Pasada completa sin supervisión: buscar, encolar por urgencia, descargar, organizar y avisar."""
+    from .autopiloto import ejecutar
+
+    _verificar_espacio(settings)
+    inf = ejecutar(settings, notificar=not args.sin_aviso)
+    print(inf.texto())
+    return 1 if inf.errores else 0
 
 
 def cmd_frenos(settings: Settings, args) -> int:
@@ -424,6 +428,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--prioridad", type=int, default=0)
     p.set_defaults(fn=cmd_buscar)
 
+    p = sub.add_parser("autopiloto", help="Busca, descarga, organiza y avisa, sin supervisión (lo usa la tarea programada).")
+    p.add_argument("--sin-aviso", action="store_true", help="No mostrar la notificación de Windows.")
+    p.set_defaults(fn=cmd_autopiloto)
+
     p = sub.add_parser("frenos", help="Estado de las protecciones (horario, límite diario, freno).")
     p.add_argument("--liberar", metavar="PORTAL", help="Quita el freno de un portal (después de revisar la causa).")
     p.set_defaults(fn=cmd_frenos)
@@ -460,6 +468,11 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Con pythonw (tarea programada, sin consola) no hay salida estándar.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     if sys.platform == "win32":
         for s in (sys.stdout, sys.stderr):
             try:
