@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -111,6 +112,22 @@ def test_pasada_completa_por_urgencia(settings, busqueda):
     assert "descargados: 2" in (settings.datos / "autopiloto_ultimo.txt").read_text(encoding="utf-8")
     # Segunda pasada: lo completo no se vuelve a pedir.
     assert ap.ejecutar(settings, notificar=False).nuevos == 0 and len(orden) == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="solo Windows")
+def test_pc_despierta_solo_durante_la_pasada(settings, busqueda, monkeypatch):
+    despierta = ap.ES_CONTINUOUS | ap.ES_SYSTEM_REQUIRED | ap.ES_DISPLAY_REQUIRED
+    vistos = []
+
+    async def espia(motor, inf):
+        # Windows devuelve el estado anterior: así se comprueba el real, no una simulación.
+        vistos.append(ap._estado_energia(despierta))
+        raise RuntimeError("falla a media pasada")
+
+    monkeypatch.setattr(ap, "_pasada", espia)
+    assert ap.ejecutar(settings, notificar=False).errores
+    assert vistos == [despierta]
+    assert ap._estado_energia(ap.ES_CONTINUOUS) == ap.ES_CONTINUOUS  # se liberó aun con el fallo
 
 
 def test_sin_sesion_se_omite_y_avisa(tmp_path, busqueda, monkeypatch):

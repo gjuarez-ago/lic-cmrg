@@ -9,11 +9,13 @@ se omite (los demás siguen) y se avisa en Windows para que la persona vuelva a 
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import json
 import logging
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -234,7 +236,38 @@ async def _pasada(motor: Motor, inf: Informe) -> None:
         inf.atencion.append("Hay expedientes que esperan a una persona. Revisa: cmrg-bases estado --detalle")
 
 
+ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
+
+
+def _estado_energia(banderas: int) -> int:
+    """Devuelve las banderas anteriores de este hilo; 0 si Windows lo rechazó."""
+    f = ctypes.WinDLL("kernel32").SetThreadExecutionState
+    f.argtypes, f.restype = [ctypes.c_uint32], ctypes.c_uint32
+    return f(banderas)
+
+
+@contextmanager
+def pc_despierta():
+    """Evita que la PC se duerma por inactividad mientras dura el bloque. También mantiene la
+    pantalla encendida: con el modo de espera moderno, apagarla es lo que suspende la red.
+    No impide cerrar la tapa ni suspender a mano. Si el proceso muere, Windows lo libera."""
+    if sys.platform != "win32":
+        yield
+        return
+    if not _estado_energia(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED):
+        log.warning("Windows no aceptó mantener la PC despierta; podría dormirse a media pasada.")
+    try:
+        yield
+    finally:
+        _estado_energia(ES_CONTINUOUS)
+
+
 def ejecutar(settings: Settings, notificar: bool = True) -> Informe:
+    with pc_despierta():
+        return _ejecutar(settings, notificar)
+
+
+def _ejecutar(settings: Settings, notificar: bool) -> Informe:
     from .organizar import construir_vistas, generar_indice
 
     motor = Motor(settings)

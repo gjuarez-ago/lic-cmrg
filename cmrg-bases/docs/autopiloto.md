@@ -5,7 +5,8 @@ Compras MX y CFE para las unidades activas, las descarga empezando por las que a
 organiza las carpetas y el índice de Excel, y avisa en Windows.
 
 La PC debe estar encendida y con la sesión de Windows abierta. Si estaba apagada a esa hora,
-corre al encenderla. Compras MX abre una ventana de navegador: no la cierres.
+corre al encenderla. Mientras trabaja, el autopiloto evita que la PC se duerma y deja la
+pantalla encendida; cerrar la tapa o suspenderla a mano sí lo interrumpe. Compras MX abre una ventana de navegador: no la cierres.
 
 ## Lo único que hace una persona
 
