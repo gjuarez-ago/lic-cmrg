@@ -27,6 +27,8 @@ expedientes pendientes se reanudan solos.
 - Un expediente que falló se vuelve a intentar al día siguiente.
 - Se retira de la cola lo que encontró la búsqueda y cuya apertura ya pasó. Lo capturado con
   `descargar` o con URL no se toca.
+- Las invitaciones a cuando menos tres personas no se descargan: con la cuenta solo se ven si
+  CMRG está invitada. Salen en el resumen para pedirlas a mano.
 - Adendas: lo completo que sigue vigente se vuelve a mirar cada dos días o antes si cambia su
   estatus o su fecha, con a lo más un tercio del límite diario. Si hay muchos, tarda más.
   Compras MX no publica la fecha de cada archivo: si reemplazan uno con el mismo nombre, no se

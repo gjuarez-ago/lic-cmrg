@@ -244,7 +244,7 @@ def cmd_iniciar_sesion(settings: Settings, args) -> int:
 def cmd_buscar(settings: Settings, args) -> int:
     """Lista los procedimientos vigentes de las entidades de cobertura (sin usar la cuenta)
     y, con --encolar, los pone en cola. Por defecto: estados de las unidades activas."""
-    from .autopiloto import estados_cobertura, registrar_hallazgo
+    from .autopiloto import es_invitacion, estados_cobertura, registrar_hallazgo
     from .busqueda import buscar
     from .motor import Motor
 
@@ -272,8 +272,10 @@ def cmd_buscar(settings: Settings, args) -> int:
             marca, completos = "ya completo", completos + 1
         elif op:
             marca = "ya registrado"
+        if marca != "ya completo" and es_invitacion(portal, h):
+            marca = "invitación"
         print(f"  {h.estado:<4} {h.numero:<34} {h.apertura:<17} {marca:<13} {h.dependencia[:18]:<18} {h.titulo[:60]}")
-        if not args.encolar or marca == "ya completo":
+        if not args.encolar or marca in ("ya completo", "invitación"):
             continue
         if registrar_hallazgo(motor, portal, h, args.prioridad):
             nuevos += 1

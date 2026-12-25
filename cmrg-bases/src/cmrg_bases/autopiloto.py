@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .busqueda import Hallazgo, buscar
+from .clasificacion import normalizar
 from .config import Portal, Settings
 from .db import ahora
 from .guardia import CDMX
@@ -150,6 +151,12 @@ def registrar_hallazgo(motor: Motor, portal: Portal, h: Hallazgo, valor_priorida
     return motor.cola.encolar(portal.codigo, h.numero, None, valor_prioridad, False)[1]
 
 
+def es_invitacion(portal: Portal, h: Hallazgo) -> bool:
+    """"Invitación a cuando menos tres personas": el sitio público la lista, pero el área de
+    licitante no la muestra a quien no fue invitado. Intentarla sería un fallo seguro."""
+    return portal.conector == "comprasmx" and normalizar(h.crudo.get("Tipo de publicación", "")).startswith("invitacion")
+
+
 def _fallo_reciente(motor: Motor, codigo: str, numero: str, momento: datetime) -> bool:
     fila = motor.db.cx.execute(
         "SELECT estado, actualizado FROM trabajo WHERE portal = ? AND numero = ? ORDER BY id DESC LIMIT 1",
@@ -271,13 +278,21 @@ async def _pasada(motor: Motor, inf: Informe, hasta: datetime) -> None:
         if portal.sesion_guardada and not problema:
             reactivar_tras_sesion(motor, portal)
         if portal.conector in CON_BUSQUEDA:
+            fallas: list[str] = []
             try:
-                hallazgos = await buscar(portal, estados_cobertura(motor.clasificador), motor.clasificador)
+                hallazgos = await buscar(portal, estados_cobertura(motor.clasificador), motor.clasificador,
+                                         fallas, motor.settings.datos / "diagnostico")
+                inf.errores += [f"Búsqueda en {portal.nombre}, {f}" for f in fallas]
+                invitaciones = [h.numero for h in hallazgos if es_invitacion(portal, h)]
+                if invitaciones:
+                    inf.notas.append(f"{portal.nombre}: {len(invitaciones)} por invitación, no se descargan. Si CMRG está "
+                                     f"invitada, pídela con `cmrg-bases descargar`: {', '.join(invitaciones)}")
+                    hallazgos = [h for h in hallazgos if h.numero not in invitaciones]
                 inf.nuevos += encolar_hallazgos(motor, portal, hallazgos)
                 revisiones, avisos = encolar_revisiones(motor, portal, hallazgos)
                 inf.revisiones += revisiones
                 inf.cambios += avisos
-                inf.notas.append(f"{portal.nombre}: {len(hallazgos)} vigentes en la cobertura")
+                inf.notas.append(f"{portal.nombre}: {len(hallazgos)} vigentes para descargar en la cobertura")
             except Exception as e:  # noqa: BLE001 - un portal caído no detiene a los demás ni a la cola
                 log.exception("Falló la búsqueda en %s", portal.codigo)
                 inf.errores.append(f"Búsqueda en {portal.nombre}: {str(e).splitlines()[0] if str(e) else type(e).__name__}")

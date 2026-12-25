@@ -51,7 +51,7 @@ def con_sesion(tmp_path):
 def busqueda(monkeypatch):
     datos = {}
 
-    async def falsa(portal, estados, clasificador):
+    async def falsa(portal, estados, clasificador, errores=None, diagnostico=None):
         r = datos.get(portal.codigo, [])
         if isinstance(r, Exception):
             raise r
@@ -237,3 +237,63 @@ def test_sesion_caducada_no_insiste_y_se_reanuda_al_entrar(con_sesion, busqueda)
     GUIONES["A"] = _ok
     inf = ap.ejecutar(con_sesion, notificar=False)
     assert inf.descargados == 1 and not inf.atencion
+
+
+def test_invitaciones_no_se_encolan(tmp_path, busqueda, monkeypatch):
+    s = cargar(escribir_config(tmp_path, {"cmx": {"conector": "comprasmx"}}))
+    monkeypatch.setattr(ap, "CON_BUSQUEDA", ("comprasmx",))
+    monkeypatch.setattr(ap, "DURACION_MAX", timedelta(0))  # solo buscar y encolar
+    lic, inv = _h("LIC", 5, "cmx"), _h("INV", 5, "cmx")
+    lic.crudo["Tipo de publicación"] = "LICITACIÓN PÚBLICA"
+    inv.crudo["Tipo de publicación"] = "INVITACIÓN A CUANDO MENOS TRES PERSONAS"
+    busqueda["cmx"] = [inv, lic]
+    inf = ap.ejecutar(s, notificar=False)
+    assert inf.nuevos == 1 and _trabajo(Motor(s), "INV") is None
+    assert any("INV" in n and "invitación" in n for n in inf.notas)
+
+
+@pytest.mark.parametrize("fallas, llega", [(1, True), (2, False)])
+def test_busqueda_se_repite_una_sola_vez(settings, monkeypatch, fallas, llega):
+    import asyncio
+    from contextlib import asynccontextmanager
+    from dataclasses import replace
+    from unittest.mock import MagicMock
+
+    from cmrg_bases import busqueda as b
+
+    intentos = []
+
+    async def funcion(page, portal, estado, clasificador, limitador):
+        intentos.append(estado)
+        if len(intentos) <= fallas:
+            raise ErrorEstructura("filtro vacío")
+        return [_h("N", 3)]
+
+    class Pool:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        @asynccontextmanager
+        async def contexto(self, **_):
+            class Ctx:
+                async def new_page(self):
+                    return MagicMock()
+            yield Ctx()
+
+    monkeypatch.setattr(b, "PoolNavegador", Pool)
+    monkeypatch.setattr(b, "_buscar_cfe", funcion)
+    portal = replace(settings.portal("falso_a"), conector="cfe")
+    if llega:
+        assert len(asyncio.run(b.buscar(portal, ["COL"], None))) == 1
+    else:
+        with pytest.raises(ErrorEstructura):
+            asyncio.run(b.buscar(portal, ["COL"], None))
+    assert len(intentos) == 2
+    # Con lista de errores, la entidad que falla no detiene a las demás.
+    intentos.clear()
+    errores = []
+    r = asyncio.run(b.buscar(portal, ["COL", "JAL"], None, errores))
+    assert (len(r), len(errores)) == ((2, 0) if llega else (1, 1))
