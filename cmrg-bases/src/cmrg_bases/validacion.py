@@ -114,8 +114,6 @@ def detectar_tipo(path: Path, nombre_publicado: str | None = None) -> tuple[str,
     ext = _extension(nombre_publicado)
     inicio = cabeza.lstrip()[:512].lower()
 
-    if b"%PDF-" in cabeza[:1024]:
-        return "pdf", []
     if cabeza.startswith(b"PK\x03\x04") or cabeza.startswith(b"PK\x05\x06"):
         try:
             with zipfile.ZipFile(path) as zf:
@@ -136,6 +134,10 @@ def detectar_tipo(path: Path, nombre_publicado: str | None = None) -> tuple[str,
         return "png", []
     if cabeza.startswith(b"\xff\xd8\xff"):
         return "jpg", []
+    # Después de las firmas de contenedores: un ZIP o RAR sin comprimir cuyo primer archivo es un
+    # PDF también lleva "%PDF-" en los primeros bytes. (Un PDF puede traer basura antes de su firma.)
+    if b"%PDF-" in cabeza[:1024]:
+        return "pdf", []
     if inicio.startswith(b"<!doctype html") or inicio.startswith(b"<html") or b"<html" in inicio[:256]:
         raise ArchivoRechazado(
             "El portal devolvió una página HTML en lugar del archivo (posible error o sesión expirada)."

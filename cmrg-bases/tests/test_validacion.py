@@ -120,3 +120,18 @@ def test_plano_dwg_se_reconoce(tmp_path):
     falso = tmp_path / "falso.dwg"
     falso.write_bytes(b"\x00\x01\x02" * 50)
     assert detectar_tipo(falso, "falso.dwg")[0] == "desconocido"
+
+
+def test_zip_sin_comprimir_que_empieza_con_pdf(tmp_path):
+    """Compras MX y CFE entregan ZIP sin comprimir: "%PDF-" aparece en los primeros bytes."""
+    ruta = tmp_path / "anexo.zip"
+    with zipfile.ZipFile(ruta, "w", zipfile.ZIP_STORED) as zf:
+        zf.writestr("1 Anexo.pdf", pdf_bytes("uno"))
+        zf.writestr("2 Anexo.pdf", pdf_bytes("dos"))
+    assert b"%PDF-" in ruta.read_bytes()[:1024]
+    info = validar_archivo(ruta, LIM, "anexo.zip")
+    assert info.tipo == "zip" and len(info.miembros) == 2
+
+
+def test_pdf_con_basura_antes_de_la_firma(tmp_path):
+    assert validar_archivo(escribir(tmp_path, "a.pdf", b"\r\n  " + pdf_bytes()), LIM, "a.pdf").tipo == "pdf"

@@ -217,8 +217,10 @@ class FlujoLicitante:
                 continue
             if varios:
                 if guardado.tipo != "zip":
-                    notas.append(f"{f['descripcion']}: se esperaba un ZIP y llegó un {guardado.tipo}.")
-                    obtenidos += 1
+                    # Un archivo suelto no es la fila completa: no debe quedar como verificado.
+                    e = ErrorTransitorio(f"se esperaba un ZIP con {len(f['archivos'])} archivos y llegó un {guardado.tipo}.")
+                    sesion.error_documento(doc, e)
+                    notas.append(f"{f['descripcion']}: {e}")
                 else:
                     obtenidos += guardado.miembros_ok
                     if guardado.miembros_error:

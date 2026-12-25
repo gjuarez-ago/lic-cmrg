@@ -225,7 +225,10 @@ class BaseDatos:
     # ---------------------------------------------------------------- blobs y documentos
     def registrar_blob(self, sha256: str, bytes_: int, tipo: str, mime: str, ruta: str) -> None:
         self.cx.execute(
-            "INSERT OR IGNORE INTO blob(sha256, bytes, tipo, mime, ruta, creado) VALUES (?, ?, ?, ?, ?, ?)",
+            # Mismo contenido con otro tipo: se reconoció mal antes y ahora se corrige.
+            """INSERT INTO blob(sha256, bytes, tipo, mime, ruta, creado) VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(sha256) DO UPDATE SET tipo = excluded.tipo, mime = excluded.mime, ruta = excluded.ruta
+               WHERE tipo <> excluded.tipo""",
             (sha256, bytes_, tipo, mime, ruta, ahora()),
         )
 
