@@ -24,6 +24,20 @@ abre el usuario que entró. Si se cierra la ventana sin haber entrado, no se cam
 - `C:\CMRG\bases\indice_expedientes.xlsx`: todos los expedientes.
 - `cmrg-bases estado --detalle`: cola y errores.
 
+## Copia en Cloudflare R2
+
+1. En Cloudflare crea un bucket **privado** y un token de R2 con permiso *Object Read & Write*
+   limitado a ese bucket.
+2. Doble clic en `scripts\configurar_r2.cmd`: pide los datos, los prueba, los guarda cifrados con
+   Windows y hace la primera subida. Si se corta, vuelve a correr `cmrg-bases r2-subir`.
+
+Después, cada pasada sube lo nuevo y el resumen dice cuántos archivos están en R2. Cada archivo se
+comprueba antes de subir, al recibirlo R2 y en la lista final. Nunca se borra nada en R2.
+
+- `blobs/`: los originales, con la misma ruta que en `C:\CMRG\bases\blobs`.
+- `respaldos/AAAA-MM-DD/`: copia diaria de las bases de cmrg-bases y de decisiones del visor.
+- No se suben la sesión de Compras MX ni las llaves.
+
 ## Reglas
 
 - Compras MX: máximo 15 expedientes al día, de lunes a viernes de 08:00 a 19:00

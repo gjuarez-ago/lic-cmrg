@@ -39,6 +39,7 @@ PARTE_REVISIONES = 3                    # las revisiones usan a lo más 1/3 del 
 # Windows corta la tarea a las 4 h (programar_autopiloto.ps1) y un trabajo dura 1 h como máximo:
 # a las 3 h se deja de tomar trabajos, para que siempre alcance a organizar y avisar.
 DURACION_MAX = timedelta(hours=3)
+R2_HASTA = timedelta(hours=3, minutes=40)  # desde el inicio; deja margen antes del corte de Windows
 CAMPO_APERTURA = "Fecha de presentación y apertura de proposiciones"
 
 
@@ -377,6 +378,7 @@ def _ejecutar(settings: Settings, notificar: bool, cortada: str | None = None) -
     except Exception as e:  # noqa: BLE001 - p. ej. el Excel está abierto
         log.exception("No se pudieron organizar los archivos")
         inf.errores.append(f"No se actualizaron las carpetas o el índice (¿está abierto el Excel?): {e}")
+    _copiar_a_r2(settings, inf, datetime.fromisoformat(inicio) + R2_HASTA)
     texto = inf.texto()
     (settings.datos / "autopiloto_ultimo.txt").write_text(texto, encoding="utf-8")
     log.info("%s", texto)
@@ -387,6 +389,23 @@ def _ejecutar(settings: Settings, notificar: bool, cortada: str | None = None) -
             partes.append(f"{len(inf.cambios)} cambio(s) en bases que ya tenías.")
         avisar(titulo, " ".join(partes + (inf.atencion + inf.errores)[:1]))
     return inf
+
+
+def _copiar_a_r2(settings: Settings, inf: Informe, hasta: datetime) -> None:
+    from . import r2
+
+    if not r2.ruta_llaves(settings).exists():
+        inf.notas.append("Copia en R2 sin configurar: los archivos solo están en esta PC. Abre scripts\\configurar_r2.cmd.")
+        return
+    try:
+        res = r2.subir(settings, hasta)
+    except Exception as e:  # noqa: BLE001 - la copia no debe tirar el resto del informe
+        log.exception("Falló la copia a R2")
+        inf.errores.append(f"Copia en R2: {str(e) or type(e).__name__}")
+        return
+    inf.notas.append(res.texto())
+    if res.errores:
+        inf.errores.append(f"Copia en R2: {len(res.errores)} error(es). {res.errores[0]}")
 
 
 # ---------------------------------------------------------------------- aviso de Windows

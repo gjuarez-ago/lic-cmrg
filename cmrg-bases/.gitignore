@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 datos/
+credenciales/
 *.db
 *.db-wal
 *.db-shm

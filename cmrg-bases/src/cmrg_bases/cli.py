@@ -263,6 +263,40 @@ def cmd_autopiloto(settings: Settings, args) -> int:
     return 1 if inf.errores else 0
 
 
+def cmd_r2_configurar(settings: Settings, args) -> int:
+    """Pide las llaves en la consola (el secreto no se ve), las prueba y las guarda cifradas."""
+    from getpass import getpass
+
+    from .r2 import configurar
+
+    print("Datos del bucket PRIVADO de Cloudflare R2. Se guardan cifrados en esta PC.\n")
+    try:
+        datos = (input("Account ID o dirección S3: "), input("Nombre del bucket: "),
+                 getpass("Access Key ID (no se ve al pegar): "), getpass("Secret Access Key (no se ve al pegar): "))
+    except (EOFError, KeyboardInterrupt):
+        print("\nCancelado. No se guardó nada.")
+        return 1
+    configurar(settings, *datos)
+    print("Listo: R2 respondió bien y las llaves quedaron cifradas.")
+    return 0
+
+
+def cmd_r2_subir(settings: Settings, args) -> int:
+    from .autopiloto import pc_despierta
+    from .r2 import subir
+
+    def avance(n: int, total: int, b: int) -> None:
+        if n % 10 == 0 or n == total:
+            print(f"  {n} de {total} subidos ({b / 1e6:.0f} MB)", flush=True)
+
+    with pc_despierta():
+        res = subir(settings, avance=avance)
+    print(res.texto() + f"; {res.respaldos} base(s) respaldadas.")
+    for e in res.errores:
+        print(f"  ERROR {e}")
+    return 0 if res.completo else 1
+
+
 def cmd_frenos(settings: Settings, args) -> int:
     """Muestra el estado de las protecciones por portal y libera frenos a mano."""
     from .guardia import Guardia, _local
@@ -398,6 +432,11 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("autopiloto", help="Busca, descarga, organiza y avisa, sin supervisión (lo usa la tarea programada).")
     p.add_argument("--sin-aviso", action="store_true", help="No mostrar la notificación de Windows.")
     p.set_defaults(fn=cmd_autopiloto)
+
+    sub.add_parser("r2-configurar", help="Guarda (cifradas) las llaves del bucket de Cloudflare R2."
+                   ).set_defaults(fn=cmd_r2_configurar)
+    sub.add_parser("r2-subir", help="Sube a R2 lo que falte y comprueba que todo esté; nunca borra."
+                   ).set_defaults(fn=cmd_r2_subir)
 
     p = sub.add_parser("frenos", help="Estado de las protecciones (horario, límite diario, freno).")
     p.add_argument("--liberar", metavar="PORTAL", help="Quita el freno de un portal (después de revisar la causa).")
