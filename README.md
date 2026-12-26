@@ -52,6 +52,8 @@ npx ng build
 | `GET /api/v1/expedientes?q&portal&estado&unidad&especialidad&expediente&dictamen&decision&vigentes&venceEnDias&tocaSeguimiento` | Lista ordenada: vigentes por fecha de presentación más próxima |
 | `GET /api/v1/expedientes/{id}` | Ficha: datos, go / no-go, cronograma, documentos, datos del portal, historial |
 | `GET /api/v1/documentos/{id}/archivo[?descargar=true]` | El archivo verificado. Solo un PDF se abre en el navegador; lo demás se descarga. Solo sirve rutas dentro de la carpeta de blobs |
+| `GET /api/v1/conexion` | Estado de la cuenta de Compras MX y resumen de la última pasada; nunca credenciales |
+| `POST /api/v1/conexion` | Abre en esta PC la ventana oficial para entrar (botón Conectar) |
 | `GET /api/v1/reglas` | Reglas go / no-go vigentes |
 | `GET /api/v1/expedientes/{id}/seguimiento` | Decisión, notas e historial de cambios |
 | `PUT /api/v1/expedientes/{id}/decision` | Guarda la decisión (JSON: estado, responsable, motivo, proximaAccion, fechaSeguimiento aaaa-mm-dd, autor) |
@@ -75,6 +77,15 @@ El go / no-go es automático; la **decisión** la registra una persona en la fic
 Cada decisión lleva responsable, próxima acción con fecha de seguimiento y notas. Cada cambio queda en el historial con quién y cuándo. Sin inicio de sesión, el nombre se pide una vez y se guarda en el navegador: sirve para el historial, no es una identificación segura.
 
 La decisión se liga al procedimiento por **portal + número**, así sobrevive aunque cmrg-bases vuelva a crear su base. El tablero cuenta las vigentes por decisión, avisa de los seguimientos que tocan hoy y ya no marca como urgente lo que tiene decisión firme.
+
+## Perfil: conectar Compras MX
+
+En **Perfil**, el botón **Conectar** abre la ventana oficial de Compras MX en esta PC. La persona entra (reCAPTCHA incluido), cierra la ventana y cmrg-bases busca, descarga y organiza solo.
+
+- La contraseña se escribe en el portal: no pasa por Angular ni por Spring Boot, y no se guarda.
+- La sesión queda en `C:\CMRG\bases\sesiones`, cifrada con Windows. La API solo dice si está activa.
+- El visor debe correr en la sesión de Windows de quien va a entrar (`iniciar.cmd`), no como servicio.
+- El programa que se abre se configura en `visor.conexion` de `application.yml`.
 
 ## Go / no-go
 

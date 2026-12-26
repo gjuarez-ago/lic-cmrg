@@ -1,6 +1,6 @@
 # Autopiloto
 
-Corre solo de lunes a viernes a las 09:00, 13:00 y 16:30: busca licitaciones vigentes en
+Corre solo de lunes a viernes a las 09:00: busca licitaciones vigentes en
 Compras MX y CFE para las unidades activas, las descarga empezando por las que abren antes,
 organiza las carpetas y el índice de Excel, y avisa en Windows.
 
@@ -10,9 +10,13 @@ pantalla encendida; cerrar la tapa o suspenderla a mano sí lo interrumpe. Compr
 
 ## Lo único que hace una persona
 
-Cuando el aviso diga que falta la sesión o que caducó, doble clic en
-`scripts\iniciar_sesion_comprasmx.cmd`: entra con la cuenta y cierra la ventana. Los
-expedientes pendientes se reanudan solos.
+La sesión de Compras MX suele amanecer caducada. En el visor (http://127.0.0.1:8086), abre
+**Perfil**, pulsa **Conectar**, entra con la cuenta en la ventana del portal y ciérrala. Al
+terminar, el autopiloto corre solo; si ya había una pasada en marcha, espera a que acabe. Sin el
+visor: doble clic en `scripts\iniciar_sesion_comprasmx.cmd`, que hace lo mismo.
+
+La contraseña no se guarda en ningún lado. La sesión queda en la PC, cifrada con Windows: solo la
+abre el usuario que entró. Si se cierra la ventana sin haber entrado, no se cambia nada.
 
 ## Dónde ver qué pasó
 

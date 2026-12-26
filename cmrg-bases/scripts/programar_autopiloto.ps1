@@ -1,4 +1,4 @@
-# Programa el autopiloto en Windows (lunes a viernes, 09:00, 13:00 y 16:30, hora de la PC).
+# Programa el autopiloto en Windows (lunes a viernes a las 09:00, hora de la PC).
 # Quitarlo:  .\scripts\programar_autopiloto.ps1 -Quitar
 param([switch]$Quitar, [string]$Python = 'C:\CMRG\venv-bases\Scripts\pythonw.exe', [string]$Datos = 'C:\CMRG\bases')
 $ErrorActionPreference = 'Stop'
@@ -17,12 +17,12 @@ if (-not (Test-Path $Python)) { throw "No existe $Python" }
 $raiz = Split-Path $PSScriptRoot -Parent
 $dias = 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'
 $accion = New-ScheduledTaskAction -Execute $Python -Argument '-m cmrg_bases.cli autopiloto' -WorkingDirectory $raiz
-$horas = '09:00', '13:00', '16:30' | ForEach-Object { New-ScheduledTaskTrigger -Weekly -DaysOfWeek $dias -At $_ }
+$hora = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $dias -At '09:00'
 # StartWhenAvailable: si la PC estaba apagada, corre al encenderla. IgnoreNew: nunca dos a la vez.
 $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 # Interactive: Compras MX usa ventana visible, asi que necesita la sesion de Windows abierta.
 $usuario = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName $nombre -Action $accion -Trigger $horas -Settings $ajustes -Principal $usuario -Description 'Busca, descarga y organiza bases de licitacion de CMRG.' -Force | Out-Null
+Register-ScheduledTask -TaskName $nombre -Action $accion -Trigger $hora -Settings $ajustes -Principal $usuario -Description 'Busca, descarga y organiza bases de licitacion de CMRG.' -Force | Out-Null
 Write-Output "Tarea programada: $nombre"
 
 # Vigia: a las 18:30 avisa si ninguna pasada termino. Copia fuera del repositorio para que

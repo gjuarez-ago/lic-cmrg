@@ -32,3 +32,8 @@ visor:
   # Decisiones, notas e historial del visor. Base propia (la de cmrg-bases no se toca).
   # Se crea sola la primera vez.
   decisiones: C:/CMRG/bases/visor_decisiones.db
+
+  # Botón Conectar (Perfil): abre la ventana oficial de Compras MX. La contraseña nunca pasa por el visor.
+  conexion:
+    python: C:/CMRG/venv-bases/Scripts/pythonw.exe
+    proyecto: C:/CMRG/cmrg-visor/cmrg-bases

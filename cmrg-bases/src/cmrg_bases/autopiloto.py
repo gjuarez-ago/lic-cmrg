@@ -266,7 +266,7 @@ async def _pasada(motor: Motor, inf: Informe, hasta: datetime) -> None:
         # Primero la sesión: si caducó, el portal también está frenado, pero lo útil es decir qué hacer.
         problema = problema_sesion(motor, portal)
         if problema:
-            inf.atencion.append(f"{portal.nombre}: {problema}. Abre scripts\\iniciar_sesion_comprasmx.cmd, entra "
+            inf.atencion.append(f"{portal.nombre}: {problema}. En el visor abre Perfil > Conectar, entra "
                                 "con la cuenta y cierra la ventana.")
         pausa = motor.guardia.motivo_espera(portal.codigo)
         if pausa:
@@ -308,7 +308,7 @@ async def _pasada(motor: Motor, inf: Informe, hasta: datetime) -> None:
         problema = problema_sesion(motor, portal)
         freno = motor.guardia.freno_vigente(portal.codigo)
         if problema:
-            inf.atencion.append(f"{portal.nombre}: {problema}. Abre scripts\\iniciar_sesion_comprasmx.cmd, entra "
+            inf.atencion.append(f"{portal.nombre}: {problema}. En el visor abre Perfil > Conectar, entra "
                                 "con la cuenta y cierra la ventana.")
         elif freno:
             inf.atencion.append(f"{portal.nombre} se frenó: {freno['motivo']}")

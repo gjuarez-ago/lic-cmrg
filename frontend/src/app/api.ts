@@ -122,6 +122,19 @@ export interface Reglas {
   estatusDescartados: string[];
 }
 
+/** Cuenta de Compras MX. No incluye credenciales ni la sesión: el visor nunca las ve. */
+export interface Conexion {
+  estado: 'CONECTADO' | 'POR_COMPROBAR' | 'HAY_QUE_ENTRAR';
+  motivo: string | null;
+  ultimaEntrada: string | null;
+  enProceso: boolean;
+  fase: string | null;
+  mensaje: string | null;
+  pasadaEnMarcha: boolean;
+  ultimaPasada: string | null;
+  resumen: string | null;
+}
+
 export interface Filtros {
   q?: string;
   portal?: string;
@@ -171,6 +184,14 @@ export class Api {
 
   reglas(): Observable<Reglas> {
     return this.http.get<Reglas>(`${this.base}/reglas`);
+  }
+
+  conexion(): Observable<Conexion> {
+    return this.http.get<Conexion>(`${this.base}/conexion`);
+  }
+
+  conectar(): Observable<Conexion> {
+    return this.http.post<Conexion>(`${this.base}/conexion`, {});
   }
 
   urlArchivo(documentoId: number, descargar = false): string {

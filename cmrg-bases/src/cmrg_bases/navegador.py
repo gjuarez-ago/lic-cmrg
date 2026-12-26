@@ -8,6 +8,7 @@ No resuelve CAPTCHA ni cambia el ritmo: la pausa por portal y el paso manual se 
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import AsyncIterator
 
+from . import cifrado
 from .errores import ErrorConfiguracion
 
 
@@ -122,13 +124,22 @@ def leer_estado_sesion(ruta: Path) -> dict | None:
         return None
     except (OSError, ValueError):
         return None  # archivo dañado: se trabaja sin sesión y el operador resuelve el CAPTCHA
+    if not isinstance(estado, dict):
+        return None
     equipo = estado.get("equipo")
     if equipo and equipo != socket.gethostname():
         logging.getLogger("cmrg_bases.navegador").warning(
             "La sesión guardada en %s se inició en el equipo '%s', no en este ('%s'): no se usa. "
             "Inicia sesión aquí con cmrg-bases iniciar-sesion.", ruta, equipo, socket.gethostname())
         return None
-    return estado
+    if "cifrado" not in estado:
+        return estado  # guardada antes de que se cifrara; se cifra la próxima vez que se escriba
+    try:
+        return json.loads(cifrado.descifrar(base64.b64decode(estado["cifrado"])))
+    except (OSError, ValueError, AttributeError):
+        logging.getLogger("cmrg_bases.navegador").warning(
+            "No se pudo descifrar %s: solo la abre el usuario de Windows que inició la sesión.", ruta)
+        return None
 
 
 async def capturar_estado_sesion(ctx) -> dict:
@@ -147,11 +158,15 @@ async def capturar_estado_sesion(ctx) -> dict:
 
 
 def escribir_estado_sesion(ruta: Path, estado: dict) -> None:
-    """Escribe de forma atómica y deja el archivo legible solo para el usuario actual."""
+    """Escribe de forma atómica, cifrado con Windows (DPAPI) y legible solo para el usuario actual."""
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     tmp = ruta.with_suffix(".tmp")
-    tmp.write_text(json.dumps(estado, ensure_ascii=False), encoding="utf-8")
+    texto = json.dumps(estado, ensure_ascii=False)
+    if cifrado.disponible():
+        texto = json.dumps({"equipo": estado.get("equipo"), "guardado": estado.get("guardado"),
+                            "cifrado": base64.b64encode(cifrado.cifrar(texto.encode("utf-8"))).decode("ascii")})
+    tmp.write_text(texto, encoding="utf-8")
     os.replace(tmp, ruta)
     _solo_usuario_actual(ruta)
 

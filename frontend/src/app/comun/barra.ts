@@ -6,6 +6,7 @@ import { filter, map } from 'rxjs';
 const SECCIONES = [
   { id: 'licitaciones', etiqueta: 'Licitaciones', ruta: '/' },
   { id: 'reglas', etiqueta: 'Reglas go / no-go', ruta: '/reglas' },
+  { id: 'perfil', etiqueta: 'Perfil', ruta: '/perfil' },
 ] as const;
 
 /** Barra superior con el mismo diseño que app-main-nav de la intranet. */
@@ -42,8 +43,8 @@ export class Barra {
   protected readonly activa = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map(e => (e.urlAfterRedirects.startsWith('/reglas') ? 'reglas' : 'licitaciones')),
+      map(e => SECCIONES.find(s => s.ruta !== '/' && e.urlAfterRedirects.startsWith(s.ruta))?.id ?? 'licitaciones'),
     ),
-    { initialValue: 'licitaciones' },
+    { initialValue: 'licitaciones' as (typeof SECCIONES)[number]['id'] },
   );
 }

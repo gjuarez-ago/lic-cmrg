@@ -11,7 +11,7 @@ class GoNoGoTest {
 
     private final GoNoGo goNoGo = new GoNoGo(new VisorProperties(null, null, null, new VisorProperties.Reglas(
             List.of("MANZANILLO", "SURESTE"), List.of("MANTENIMIENTO", "OBRA_CIVIL"), List.of("SUMINISTROS"), 5,
-            List.of("CANCELAD", "DESIERT")), null));
+            List.of("CANCELAD", "DESIERT")), null, null));
 
     private static Expediente exp(String unidad, String especialidad, Long dias, boolean vencido,
                                   String estatus, String expediente) {

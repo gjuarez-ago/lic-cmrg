@@ -192,52 +192,16 @@ def cmd_cancelar(settings: Settings, args) -> int:
 def cmd_iniciar_sesion(settings: Settings, args) -> int:
     """Abre el portal; la persona inicia sesión a mano y cierra la ventana. Se guarda la
     sesión del navegador (no la contraseña) para que las descargas la reutilicen."""
-    from .navegador import PoolNavegador, capturar_estado_sesion, escribir_estado_sesion
+    from .conexion import conectar
 
     portal = settings.portal(args.portal.lower())
-    if not portal.sesion_guardada:
-        raise ErrorBases(f"{portal.codigo}: agrega 'sesion_guardada: true' a su YAML para usar esta sesión.")
-    ruta = settings.ruta_sesion(portal.codigo)
-
-    async def flujo() -> dict | None:
-        ultimo = None
-        async with PoolNavegador() as pool:
-            async with pool.contexto(visible=True, sigilo=portal.sigilo, estado_sesion=ruta) as ctx:
-                page = await ctx.new_page()
-                await page.goto(args.url or portal.extra.get("url_licitante") or portal.url_base, wait_until="domcontentloaded")
-                print(f"\n{'=' * 70}\n  Inicia sesión en {portal.nombre} en la ventana que se abrió.\n"
-                      f"  Cuando termines, CIERRA la ventana. Tienes {args.minutos} min.\n{'=' * 70}\n",
-                      flush=True)
-                limite = asyncio.get_running_loop().time() + args.minutos * 60
-                while ctx.pages and asyncio.get_running_loop().time() < limite:
-                    try:
-                        ultimo = await capturar_estado_sesion(ctx)
-                    except Exception:  # noqa: BLE001 - la ventana se está cerrando
-                        pass
-                    await asyncio.sleep(2)
-        return ultimo
-
-    estado = asyncio.run(flujo())
-    if not estado or not (estado["storage_state"].get("cookies") or estado["storage_state"].get("origins")
-                          or estado["session_storage"]):
-        print("No se capturó ninguna sesión. Vuelve a intentarlo.")
+    print(f"\n{'=' * 70}\n  Inicia sesión en {portal.nombre} en la ventana que se abrió.\n"
+          f"  Cuando termines, CIERRA la ventana. Tienes {args.minutos} min.\n{'=' * 70}\n", flush=True)
+    if not conectar(settings, portal, args.url, args.minutos, args.continuar):
+        print("No se detectó que hayas entrado. No se cambió la sesión guardada; vuelve a intentarlo.")
         return 1
-    escribir_estado_sesion(ruta, estado)
-    from .autopiloto import registrar_inicio_sesion
-
-    registrar_inicio_sesion(settings, portal.codigo)
-    from .guardia import Guardia
-
-    db, _ = _abrir(settings)
-    guardia = Guardia(db, {})
-    freno = guardia.freno_vigente(portal.codigo)
-    if freno and str(freno["motivo"] or "").startswith("SESION"):
-        guardia.liberar(portal.codigo)
-        print(f"Se liberó el freno de {portal.codigo} por sesión caducada.")
-    st = estado["storage_state"]
-    print(f"Sesión guardada en {ruta} ({len(st.get('cookies', []))} cookies, "
-          f"{len(st.get('origins', []))} origen(es) con localStorage, "
-          f"{len(estado['session_storage'])} con sessionStorage). Solo tu usuario de Windows puede leerla.")
+    print("Sesión guardada. Solo tu usuario de Windows en esta PC puede abrirla."
+          + (" El autopiloto ya empezó." if args.continuar else ""))
     return 0
 
 
@@ -421,6 +385,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--portal", required=True)
     p.add_argument("--url", help="Página a abrir (por defecto, la del portal).")
     p.add_argument("--minutos", type=int, default=10)
+    p.add_argument("--continuar", action="store_true", help="Al terminar, lanzar el autopiloto.")
     p.set_defaults(fn=cmd_iniciar_sesion)
 
     p = sub.add_parser("buscar", help="Busca vigentes por entidad federativa (sin cuenta) y opcionalmente los encola.")

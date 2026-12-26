@@ -135,8 +135,8 @@ entra al área de licitante (`/contrataciones/`), busca el número entre los pro
 lee los datos del detalle y descarga fila por fila de ANEXOS (un archivo directo, o un ZIP si la
 fila trae varios). Con sesión el portal no pide la validación matemática.
 
-- El archivo de sesión guarda cookies y tokens del navegador, nunca la contraseña, y solo lo puede
-  leer el usuario de Windows que lo creó.
+- El archivo de sesión guarda cookies y tokens del navegador, nunca la contraseña. Va cifrado con
+  Windows (DPAPI): solo lo abre el usuario que lo creó, en esta PC.
 - Si la sesión caducó, el trabajo queda esperando operador: vuelve a correr `iniciar-sesion` y
   luego `cmrg-bases reintentar --espera`.
 - Si el procedimiento ya no está vigente pero tiene URL pública, se usa el sitio público (con CAPTCHA).

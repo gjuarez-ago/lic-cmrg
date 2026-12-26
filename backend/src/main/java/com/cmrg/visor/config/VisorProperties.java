@@ -6,7 +6,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("visor")
 /** decisiones: base propia del visor (decisiones, notas, historial); la de cmrg-bases solo se lee. */
-public record VisorProperties(Path baseDatos, Path blobs, String frontend, Reglas reglas, Path decisiones) {
+public record VisorProperties(Path baseDatos, Path blobs, String frontend, Reglas reglas, Path decisiones,
+                              Conexion conexion) {
+
+    /** Programa que abre la ventana para entrar a Compras MX (cmrg-bases). */
+    public record Conexion(Path python, Path proyecto) {
+    }
 
     public record Reglas(
             List<String> unidadesActivas,
