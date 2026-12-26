@@ -26,11 +26,12 @@ Register-ScheduledTask -TaskName $nombre -Action $accion -Trigger $horas -Settin
 Write-Output "Tarea programada: $nombre"
 
 # Vigia: a las 18:30 avisa si ninguna pasada termino. Copia fuera del repositorio para que
-# siga funcionando aunque el codigo no arranque o se cambie de rama.
+# siga funcionando aunque el codigo no arranque o se cambie de rama. Si la PC estaba apagada,
+# corre al encenderla y revisa el dia habil que falto.
 $copia = Join-Path $Datos 'vigia_autopiloto.ps1'
 Copy-Item (Join-Path $PSScriptRoot 'vigia_autopiloto.ps1') $copia -Force
 $accionV = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$copia`" -Datos `"$Datos`""
 $horaV = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $dias -At '18:30'
-$ajustesV = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+$ajustesV = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName $vigia -Action $accionV -Trigger $horaV -Settings $ajustesV -Principal $usuario -Description 'Avisa si el autopiloto de CMRG no termino hoy.' -Force | Out-Null
 Write-Output "Tarea programada: $vigia"

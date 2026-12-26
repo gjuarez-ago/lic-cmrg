@@ -35,7 +35,7 @@ expedientes pendientes se reanudan solos.
   nota. Para bajar todo de nuevo: `cmrg-bases descargar --portal PORTAL --numero NUMERO --forzar`.
 - A las 3 horas deja de tomar expedientes nuevos, organiza y avisa.
 - A las 18:30 otra tarea, "CMRG Bases Vigia", avisa si ese día ninguna pasada terminó o si la
-  última se cortó.
+  última se cortó. Si la PC estaba apagada, avisa al encenderla sobre el día hábil que faltó.
 - No resuelve CAPTCHA.
 
 ## Activar, correr ahora o quitar
