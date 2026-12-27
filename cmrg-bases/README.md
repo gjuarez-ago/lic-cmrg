@@ -85,6 +85,7 @@ cualquier momento. Con `modo: enlaces` usa hardlinks: no ocupa espacio extra.
 | Sesión | `sesion.py` | Único camino a disco/BD: valida, guarda por hash, versiona, extrae ZIP |
 | Validación | `validacion.py` | Tipo por contenido, PDF truncado, HTML de error, ZIP inseguro o bomba, nombres CP850 |
 | Clasificación | `clasificacion.py` | Estado, unidad, especialidad y tipo de documento por reglas |
+| Requisitos | `textos.py`, `requisitos.py` | Qué piden las bases, con cita y página (OCR local si son escaneadas) |
 | Autopiloto | `autopiloto.py` | Pasada sin supervisión: urgencia, adendas, sesión caducada, resumen y aviso |
 | Organización | `organizar.py` | Vistas por carpetas e índice Excel |
 

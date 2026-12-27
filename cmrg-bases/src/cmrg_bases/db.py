@@ -128,6 +128,14 @@ CREATE TABLE IF NOT EXISTS ejecucion (
   error TEXT,
   metricas TEXT
 );
+
+-- Lo que piden las bases, con cita y página (requisitos.py). Se puede borrar y volver a generar.
+CREATE TABLE IF NOT EXISTS requisitos (
+  oportunidad_id INTEGER PRIMARY KEY REFERENCES oportunidad(id),
+  huella TEXT NOT NULL,
+  datos TEXT NOT NULL,
+  creado TEXT NOT NULL
+);
 """
 
 # Campos de oportunidad que se pueden actualizar desde el código.

@@ -297,6 +297,56 @@ def cmd_r2_subir(settings: Settings, args) -> int:
     return 0 if res.completo else 1
 
 
+def cmd_drive_configurar(settings: Settings, args) -> int:
+    """La persona autoriza en su navegador; aquí solo se guarda, cifrado, el permiso que da Google."""
+    import webbrowser
+
+    from .drive import configurar
+
+    print("Copia en Google Drive. El permiso solo alcanza a los archivos que cree este programa.\n")
+    try:
+        ruta = args.archivo or input("Arrastra aquí el archivo client_secret_....json y presiona Enter: ")
+        print("Se abre el navegador: entra con la cuenta de CMRG y autoriza. Tienes 10 minutos.", flush=True)
+        correo = configurar(settings, Path(ruta.strip().strip('"')), webbrowser.open)
+    except (EOFError, KeyboardInterrupt):
+        print("\nCancelado. No se guardó nada.")
+        return 1
+    print(f"Listo: se usará el Drive de {correo}. El permiso quedó cifrado en esta PC.")
+    return 0
+
+
+def cmd_drive_subir(settings: Settings, args) -> int:
+    from datetime import datetime, timedelta, timezone
+
+    from .autopiloto import pc_despierta
+    from .drive import sincronizar
+
+    db, _ = _abrir(settings)
+    hasta = datetime.now(timezone.utc) + timedelta(minutes=args.minutos) if args.minutos else None
+    with pc_despierta():
+        res = sincronizar(settings, db, hasta, lambda nombre, r: print(f"  {r.subidos}: {nombre}", flush=True))
+    for e in res.errores:
+        print(f"  ERROR {e}")
+    print(res.texto())
+    return 1 if res.errores else 0
+
+
+def cmd_requisitos(settings: Settings, args) -> int:
+    """Lee las bases descargadas y guarda qué piden, con cita y página, para el visor."""
+    from .requisitos import actualizar
+
+    db, _ = _abrir(settings)
+
+    def avance(numero: str, datos: dict) -> None:
+        print(f"  {numero}: {sum(i['encontrado'] for i in datos['items'])} de {len(datos['items'])}", flush=True)
+
+    res = actualizar(settings, db, args.numero, args.forzar, avance)
+    for e in res.errores:
+        print(f"  ERROR {e}")
+    print(res.texto())
+    return 1 if res.errores else 0
+
+
 def cmd_frenos(settings: Settings, args) -> int:
     """Muestra el estado de las protecciones por portal y libera frenos a mano."""
     from .guardia import Guardia, _local
@@ -437,6 +487,18 @@ def _parser() -> argparse.ArgumentParser:
                    ).set_defaults(fn=cmd_r2_configurar)
     sub.add_parser("r2-subir", help="Sube a R2 lo que falte y comprueba que todo esté; nunca borra."
                    ).set_defaults(fn=cmd_r2_subir)
+
+    p = sub.add_parser("drive-configurar", help="Autoriza la cuenta de Google Drive y guarda el permiso cifrado.")
+    p.add_argument("archivo", nargs="?", help="client_secret_....json de Google Cloud (App de escritorio).")
+    p.set_defaults(fn=cmd_drive_configurar)
+    p = sub.add_parser("drive-subir", help="Copia a Drive las vigentes marcadas en el visor; nunca borra.")
+    p.add_argument("--minutos", type=int, help="Dejar de subir después de este tiempo.")
+    p.set_defaults(fn=cmd_drive_subir)
+
+    p = sub.add_parser("requisitos", help="Lee en las bases qué piden para participar (lo muestra el visor).")
+    p.add_argument("--numero", help="Solo este expediente, aunque ya haya vencido.")
+    p.add_argument("--forzar", action="store_true", help="Volver a leer aunque no haya cambios.")
+    p.set_defaults(fn=cmd_requisitos)
 
     p = sub.add_parser("frenos", help="Estado de las protecciones (horario, límite diario, freno).")
     p.add_argument("--liberar", metavar="PORTAL", help="Quita el freno de un portal (después de revisar la causa).")

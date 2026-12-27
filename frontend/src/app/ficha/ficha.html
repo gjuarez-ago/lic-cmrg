@@ -124,6 +124,10 @@
 
       <!-- Columna derecha -->
       <div class="lg:col-span-2 flex flex-col gap-6 min-w-0">
+        @if (d.requisitos || d.documentos.length) {
+          <app-panel-requisitos [datos]="d.requisitos" (abrir)="abrirCita($event)" />
+        }
+
         <div class="tarjeta overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="min-w-0 flex-1">

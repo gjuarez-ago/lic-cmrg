@@ -7,6 +7,7 @@ import { Api, Detalle, Documento, Evento } from '../api';
 import { DecisionChip } from '../comun/decision';
 import { EstadoChip, PlazoChip } from '../comun/dictamen';
 import { PanelDecision } from './panel-decision';
+import { PanelRequisitos } from './panel-requisitos';
 import { etiqueta, tamano } from '../comun/etiquetas';
 
 type Carga = { estado: 'cargando' } | { estado: 'listo'; d: Detalle } | { estado: 'error'; noExiste: boolean };
@@ -16,7 +17,7 @@ const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLo
 
 @Component({
   selector: 'app-ficha',
-  imports: [RouterLink, EstadoChip, PlazoChip, DecisionChip, PanelDecision],
+  imports: [RouterLink, EstadoChip, PlazoChip, DecisionChip, PanelDecision, PanelRequisitos],
   templateUrl: './ficha.html',
 })
 export class Ficha {
@@ -83,25 +84,37 @@ export class Ficha {
 
   // --- Visor en panel lateral
   protected readonly visible = signal<Documento | null>(null);
+  private readonly pagina = signal<number | null>(null);
   protected readonly urlVisible = computed<SafeResourceUrl | null>(() => {
     const doc = this.visible();
     // Ruta propia del backend armada con un id numérico: segura para el iframe.
-    return doc ? this.sanitizer.bypassSecurityTrustResourceUrl(this.api.urlArchivo(doc.id)) : null;
+    const pagina = this.pagina();
+    return doc ? this.sanitizer.bypassSecurityTrustResourceUrl(
+      this.api.urlArchivo(doc.id) + (pagina ? `#page=${+pagina}` : '')) : null;
   });
   protected readonly posicion = computed(() => {
     const v = this.visible();
     return v ? this.pdfs().findIndex(d => d.id === v.id) : -1;
   });
 
-  protected ver(doc: Documento): void {
+  protected ver(doc: Documento, pagina: number | null = null): void {
+    this.pagina.set(pagina);
     this.visible.set(doc);
+  }
+
+  /** Abre el documento de una cita: el PDF en su página; Word se descarga. */
+  protected abrirCita(c: { id: number; pagina: number | null }): void {
+    const doc = this.detalle()?.documentos.find(d => d.id === c.id);
+    if (!doc?.disponible) return;
+    if (doc.tipo === 'pdf') this.ver(doc, c.pagina);
+    else window.location.assign(this.url(doc, true));
   }
 
   protected mover(paso: number): void {
     const lista = this.pdfs();
     const i = this.posicion();
     if (i < 0 || !lista.length) return;
-    this.visible.set(lista[(i + paso + lista.length) % lista.length]);
+    this.ver(lista[(i + paso + lista.length) % lista.length]);
   }
 
   @HostListener('document:keydown', ['$event'])

@@ -70,7 +70,7 @@ public class ExpedienteService {
                 seguimientos.de(f.expediente.portal(), f.expediente.numero()).orElse(null));
         Map<String, String> datos = datosPortal(f.meta);
         return Optional.of(new Detalle(e, cronograma(datos, ahora), datos, gruposAnexos(f.meta),
-                documentos(id), eventos(id), mapa(f.meta.get("clasificacion"))));
+                documentos(id), eventos(id), mapa(f.meta.get("clasificacion")), requisitos(id)));
     }
 
     public Optional<ArchivoDocumento> archivo(long documentoId) {
@@ -193,6 +193,16 @@ public class ExpedienteService {
     private List<Map<String, Object>> eventos(long oportunidadId) {
         return jdbc.queryForList("SELECT tipo, detalle, creado FROM evento WHERE oportunidad_id = ? "
                 + "ORDER BY creado DESC LIMIT 50", oportunidadId);
+    }
+
+    /** null si cmrg-bases todavía no lee este expediente (o su base es anterior a los requisitos). */
+    Map<String, Object> requisitos(long oportunidadId) {
+        Integer tabla = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'requisitos'", Integer.class);
+        if (tabla == null || tabla == 0) return null;
+        return jdbc.query("SELECT datos FROM requisitos WHERE oportunidad_id = ?",
+                        (rs, i) -> parsear(rs.getString(1)), oportunidadId)
+                .stream().filter(m -> !m.isEmpty()).findFirst().orElse(null);
     }
 
     // ---------------------------------------------------------------- ayudas

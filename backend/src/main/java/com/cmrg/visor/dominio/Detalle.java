@@ -10,4 +10,6 @@ public record Detalle(
         List<Map<String, Object>> gruposAnexos,
         List<Documento> documentos,
         List<Map<String, Object>> eventos,
-        Map<String, Object> clasificacion) {}
+        Map<String, Object> clasificacion,
+        /** Lo que piden las bases, con cita y página (cmrg-bases requisitos). null = todavía no se han leído. */
+        Map<String, Object> requisitos) {}

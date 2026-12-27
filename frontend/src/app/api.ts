@@ -84,6 +84,23 @@ export interface Documento {
 export interface Fecha { evento: string; fecha: string; texto: string; pasada: boolean; }
 export interface Evento { tipo: string; detalle: string | null; creado: string; }
 
+export interface Cita { texto: string; documento_id: number; documento: string; pagina: number | null; }
+export interface Requisito {
+  clave: string;
+  nombre: string;
+  encontrado: boolean;
+  /** null con encontrado = true: lo mencionan, pero hay que leerlo. */
+  valor: string | null;
+  citas: Cita[];
+}
+export interface Requisitos {
+  items: Requisito[];
+  fuentes: { documento_id: number; documento: string; ocr: boolean }[];
+  hay_bases: boolean;
+  sin_leer: { documento_id: number; documento: string; motivo: string }[];
+  aclaraciones: { documento_id: number; documento: string }[];
+}
+
 export interface Detalle {
   expediente: Expediente;
   cronograma: Fecha[];
@@ -92,6 +109,7 @@ export interface Detalle {
   documentos: Documento[];
   eventos: Evento[];
   clasificacion: Record<string, unknown>;
+  requisitos: Requisitos | null;
 }
 
 export type Conteo = Partial<Record<string, number>>;

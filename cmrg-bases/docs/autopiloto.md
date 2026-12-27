@@ -24,6 +24,19 @@ abre el usuario que entró. Si se cierra la ventana sin haber entrado, no se cam
 - `C:\CMRG\bases\indice_expedientes.xlsx`: todos los expedientes.
 - `cmrg-bases estado --detalle`: cola y errores.
 
+## Requisitos de las bases
+
+Después de descargar, la pasada lee las bases nuevas o que cambiaron y guarda qué piden: capital,
+experiencia, contratos, REPSE, permisos, garantía, anticipo, precio máximo, plazo, visita y forma de
+evaluar. El visor lo muestra en la ficha con su cita y su página.
+
+- Las hojas escaneadas se leen con el OCR de Windows, en esta PC; no se manda nada a internet.
+- Los montos escaneados solo se dan si la cantidad con letra se lee bien. Si no, se muestra la cita.
+- Son reglas de texto: "No lo encontré" no significa que no lo pidan. Las aclaraciones se señalan,
+  pero hay que leerlas: pueden cambiar un requisito.
+- `cmrg-bases requisitos` lo corre a mano; `--numero X` lee uno aunque haya vencido y `--forzar`
+  repite todo. Lo ya leído queda en `C:\CMRG\bases\textos` y se puede borrar.
+
 ## Copia en Cloudflare R2
 
 1. En Cloudflare crea un bucket **privado** y un token de R2 con permiso *Object Read & Write*
@@ -37,6 +50,22 @@ comprueba antes de subir, al recibirlo R2 y en la lista final. Nunca se borra na
 - `blobs/`: los originales, con la misma ruta que en `C:\CMRG\bases\blobs`.
 - `respaldos/AAAA-MM-DD/`: copia diaria de las bases de cmrg-bases y de decisiones del visor.
 - No se suben la sesión de Compras MX ni las llaves.
+
+## Copia en Google Drive (opcional)
+
+Sube a la carpeta "Licitaciones CMRG - sincronizadas" las licitaciones **vigentes** que en el visor
+estén "En análisis" o "Participamos": una carpeta por licitación con ficha, originales y el texto de
+cada documento en partes que Claude alcanza a leer.
+
+1. En Google Cloud, con la cuenta de CMRG: crea un proyecto, activa **Google Drive API**, configura la
+   pantalla de consentimiento como **Interna** y crea un cliente OAuth de tipo **App de escritorio**.
+   Descarga su archivo JSON. (Con una pantalla externa "en prueba", Google cancela el permiso a los 7 días.)
+2. Doble clic en `scripts\configurar_drive.cmd`: pide ese archivo, abre el navegador para autorizar,
+   guarda el permiso cifrado y hace la primera copia. Después puedes borrar el JSON de Descargas.
+
+Va en un solo sentido y nunca borra. Un documento nuevo reemplaza a su versión anterior (Drive guarda
+el historial un tiempo) y lo que la dependencia retira se marca `[RETIRADO]`. Lo que borres en Drive se vuelve a subir
+mientras la licitación siga marcada. El permiso solo alcanza a los archivos que crea este programa.
 
 ## Reglas
 

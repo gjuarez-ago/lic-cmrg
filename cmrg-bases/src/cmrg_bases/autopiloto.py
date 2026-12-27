@@ -40,6 +40,9 @@ PARTE_REVISIONES = 3                    # las revisiones usan a lo más 1/3 del 
 # a las 3 h se deja de tomar trabajos, para que siempre alcance a organizar y avisar.
 DURACION_MAX = timedelta(hours=3)
 R2_HASTA = timedelta(hours=3, minutes=40)  # desde el inicio; deja margen antes del corte de Windows
+DRIVE_HASTA = timedelta(hours=3, minutes=50)   # va al final: el respaldo en R2 es primero
+DRIVE_MAX = timedelta(minutes=30)
+REQUISITOS_MAX = timedelta(minutes=20)     # lo ya leído queda guardado; el resto sigue en la próxima pasada
 CAMPO_APERTURA = "Fecha de presentación y apertura de proposiciones"
 
 
@@ -76,15 +79,23 @@ class Informe:
 
 # ---------------------------------------------------------------------- urgencia
 def fecha_apertura(texto: str | None) -> datetime | None:
+    texto = (texto or "").strip().removesuffix("hrs").strip()  # CFE escribe "23/12/2026 10:00 hrs"
     for formato in ("%d/%m/%Y %H:%M", "%d/%m/%Y"):
         try:
-            d = datetime.strptime((texto or "").strip(), formato)
+            d = datetime.strptime(texto, formato)
         except ValueError:
             continue
         if formato == "%d/%m/%Y":
             d = d.replace(hour=23, minute=59)  # sin hora: vale todo el día
         return d.replace(tzinfo=CDMX)
     return None
+
+
+def limite_de(op) -> datetime | None:
+    """Fecha límite de un expediente: la capturada a mano, la del portal o la de la búsqueda."""
+    busqueda = json.loads(op["metadatos"] or "{}").get("busqueda") or {}
+    return (fecha_apertura(json.loads(op["manual"] or "{}").get("fecha_limite")) or fecha_apertura(op["fecha_limite"])
+            or fecha_apertura(busqueda.get(CAMPO_APERTURA)))
 
 
 def prioridad(apertura: datetime | None, con_unidad: bool, momento: datetime) -> int:
@@ -378,7 +389,9 @@ def _ejecutar(settings: Settings, notificar: bool, cortada: str | None = None) -
     except Exception as e:  # noqa: BLE001 - p. ej. el Excel está abierto
         log.exception("No se pudieron organizar los archivos")
         inf.errores.append(f"No se actualizaron las carpetas o el índice (¿está abierto el Excel?): {e}")
+    _leer_requisitos(settings, inf)
     _copiar_a_r2(settings, inf, datetime.fromisoformat(inicio) + R2_HASTA)
+    _copiar_a_drive(settings, inf, datetime.fromisoformat(inicio) + DRIVE_HASTA)
     texto = inf.texto()
     (settings.datos / "autopiloto_ultimo.txt").write_text(texto, encoding="utf-8")
     log.info("%s", texto)
@@ -389,6 +402,31 @@ def _ejecutar(settings: Settings, notificar: bool, cortada: str | None = None) -
             partes.append(f"{len(inf.cambios)} cambio(s) en bases que ya tenías.")
         avisar(titulo, " ".join(partes + (inf.atencion + inf.errores)[:1]))
     return inf
+
+
+def _aparte(settings: Settings, limite: timedelta, *comando: str) -> subprocess.CompletedProcess:
+    """En otro proceso: un PDF dañado puede tumbar al lector, y no debe llevarse el informe ni la copia."""
+    return subprocess.run(
+        [sys.executable, "-m", "cmrg_bases", "--config", str(settings.base / "settings.yaml"), *comando],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+        timeout=limite.total_seconds(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def _leer_requisitos(settings: Settings, inf: Informe) -> None:
+    try:
+        p = _aparte(settings, REQUISITOS_MAX, "requisitos")
+    except subprocess.TimeoutExpired:
+        inf.notas.append("La lectura de requisitos no terminó a tiempo; sigue en la próxima pasada.")
+        return
+    except OSError as e:
+        inf.errores.append(f"No se leyeron los requisitos: {e}")
+        return
+    ultima = (p.stdout.strip().splitlines() or [""])[-1]
+    if p.returncode == 0:
+        inf.notas.append(ultima)
+    else:
+        log.error("Requisitos (código %s): %s", p.returncode, p.stderr[-2000:])
+        inf.errores.append(f"Lectura de requisitos incompleta (código {p.returncode}). {ultima}".strip())
 
 
 def _copiar_a_r2(settings: Settings, inf: Informe, hasta: datetime) -> None:
@@ -406,6 +444,35 @@ def _copiar_a_r2(settings: Settings, inf: Informe, hasta: datetime) -> None:
     inf.notas.append(res.texto())
     if res.errores:
         inf.errores.append(f"Copia en R2: {len(res.errores)} error(es). {res.errores[0]}")
+
+
+def _copiar_a_drive(settings: Settings, inf: Informe, hasta: datetime) -> None:
+    from .drive import ruta_llaves
+
+    if not ruta_llaves(settings).exists():
+        return  # es opcional
+    queda = min(DRIVE_MAX, hasta - datetime.now(timezone.utc))
+    if queda < timedelta(minutes=2):
+        inf.notas.append("Copia en Drive: ya no hubo tiempo; sigue en la próxima pasada.")
+        return
+    minutos = int(queda.total_seconds() // 60)
+    try:
+        # El margen es para el archivo que esté subiendo cuando se acabe su tiempo.
+        p = _aparte(settings, queda + timedelta(minutes=5), "drive-subir", "--minutos", str(minutos))
+    except subprocess.TimeoutExpired:
+        inf.notas.append("La copia en Drive no terminó a tiempo; sigue en la próxima pasada.")
+        return
+    except OSError as e:
+        inf.errores.append(f"Copia en Drive: {e}")
+        return
+    lineas = p.stdout.strip().splitlines()
+    if p.returncode == 0:
+        inf.notas.append((lineas or [""])[-1])
+        return
+    log.error("Drive (código %s): %s", p.returncode, p.stderr[-2000:])
+    fallo = next((x.strip().removeprefix("ERROR ") for x in lineas if x.strip().startswith("ERROR ")), "") or \
+        (p.stderr.strip().splitlines() or [f"código {p.returncode}"])[-1].removeprefix("Error: ")
+    inf.errores.append(f"Copia en Drive: {fallo}")
 
 
 # ---------------------------------------------------------------------- aviso de Windows

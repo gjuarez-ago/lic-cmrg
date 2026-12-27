@@ -65,6 +65,7 @@ def busqueda(monkeypatch):
 def test_fechas_y_prioridad():
     m = datetime(2026, 12, 24, 10, 0, tzinfo=CDMX)
     assert ap.fecha_apertura("28/12/2026 11:00") == datetime(2026, 12, 28, 11, 0, tzinfo=CDMX)
+    assert ap.fecha_apertura("23/12/2026 10:00 hrs") == datetime(2026, 12, 23, 10, 0, tzinfo=CDMX)  # CFE
     assert ap.fecha_apertura("24/12/2026") > m
     assert ap.fecha_apertura("") is None and ap.fecha_apertura("por definir") is None
     p = [ap.prioridad(m + timedelta(days=d), u, m) for d, u in ((1, False), (4, True), (4, False), (90, True))]
@@ -297,3 +298,18 @@ def test_busqueda_se_repite_una_sola_vez(settings, monkeypatch, fallas, llega):
     errores = []
     r = asyncio.run(b.buscar(portal, ["COL", "JAL"], None, errores))
     assert (len(r), len(errores)) == ((2, 0) if llega else (1, 1))
+
+
+def test_requisitos_se_leen_en_la_pasada_y_un_fallo_no_la_tira(settings, busqueda, monkeypatch):
+    busqueda["falso_a"] = [_h("R-1", 5)]
+    GUIONES["R-1"] = _ok
+    inf = ap.ejecutar(settings, notificar=False)  # proceso real aparte
+    assert any(n.startswith("Requisitos: 1 expediente(s) leídos") for n in inf.notas), (inf.notas, inf.errores)
+
+    class Caido:
+        returncode, stdout, stderr = 3221225477, "", "se cerró de golpe"
+
+    monkeypatch.setattr(ap.subprocess, "run", lambda *a, **k: Caido())
+    inf = ap.ejecutar(settings, notificar=False)
+    assert any("Lectura de requisitos incompleta" in e for e in inf.errores)
+    assert any("Copia en R2" in n for n in inf.notas)  # lo que sigue sí se hizo
