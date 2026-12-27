@@ -249,8 +249,9 @@
 
         <div class="p-5 grid grid-cols-2 gap-y-4 gap-x-2 text-sm border-b border-slate-100">
           <div>
-            <span class="etiqueta">Presentación</span>
+            <span class="etiqueta">Límite para ofertar</span>
             <span class="text-xs font-bold text-slate-700 tabular-nums">{{ e.fechaLimiteTexto ?? '—' }}</span>
+            @if (e.avisoHora) { <span class="block text-[11px] font-semibold text-amber-800" [title]="e.avisoHora">Hora por confirmar</span> }
           </div>
           <div>
             <span class="etiqueta">Portal</span>
@@ -318,6 +319,7 @@
               <td class="px-3 py-4 whitespace-nowrap text-xs font-bold text-slate-500">{{ etiqueta(e.especialidad) }}</td>
               <td class="px-3 py-4 whitespace-nowrap">
                 <span class="block text-xs font-bold text-slate-700 tabular-nums mb-1">{{ e.fechaLimiteTexto ?? '—' }}</span>
+                @if (e.avisoHora) { <span class="block text-[11px] font-semibold text-amber-800" [title]="e.avisoHora">Hora por confirmar</span> }
                 <app-plazo [dias]="e.diasRestantes" [vencido]="e.vencido" />
               </td>
               <td class="px-3 py-4 whitespace-nowrap w-32">

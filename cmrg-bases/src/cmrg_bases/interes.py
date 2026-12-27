@@ -16,7 +16,7 @@ from .clasificacion import Clasificador, _coincide, estados_cobertura, normaliza
 from .config import CON_BUSQUEDA, Settings
 from .db import BaseDatos, ahora
 from .errores import ErrorConfiguracion
-from .fechas import limite_de
+from .fechas import aviso_hora, limite_de
 from .guardia import CDMX
 
 PASA, DUDA, FALLA = "PASA", "DUDA", "FALLA"
@@ -249,6 +249,8 @@ def resumida(r: Resultado) -> dict[str, Any]:
     d = {"id": r.op["id"], "numero": r.op["numero"], "titulo": r.op["titulo"], "portal": r.op["portal"],
          "estado": r.op["estado"], "dependencia": r.op["dependencia"],
          "cierra": f"{r.limite:%Y-%m-%d %H:%M}" if r.limite else None, "veredicto": r.veredicto}
+    if aviso := aviso_hora(r.op):
+        d["aviso_hora"] = aviso
     if r.dudas:
         d["por_confirmar"] = r.dudas
     if r.fallas:
@@ -307,6 +309,8 @@ def _probar(settings: Settings, db: BaseDatos, criterios: dict[str, Any]) -> dic
 
 def linea(r: Resultado) -> str:
     cierre = f"cierra {r.limite:%d/%m/%Y %H:%M}" if r.limite else "sin fecha límite"
+    if aviso_hora(r.op):
+        cierre += ", hora por confirmar"
     return f"{r.op['numero']} ({cierre}): {(r.op['titulo'] or 'sin título')[:110]}"
 
 

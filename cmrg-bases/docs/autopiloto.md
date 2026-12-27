@@ -32,6 +32,8 @@ evaluar. El visor lo muestra en la ficha con su cita y su página.
 
 - Las hojas escaneadas se leen con el OCR de Windows, en esta PC; no se manda nada a internet.
 - Los montos escaneados solo se dan si la cantidad con letra se lee bien. Si no, se muestra la cita.
+- CFE publica en su portal la hora de apertura, y las ofertas suelen cerrar antes. Si las bases dan la
+  hora límite para ofertar y es del mismo día, se usa esa; si no, se muestra la del portal con un aviso.
 - Son reglas de texto: "No lo encontré" no significa que no lo pidan. Las aclaraciones se señalan,
   pero hay que leerlas: pueden cambiar un requisito.
 - `cmrg-bases requisitos` lo corre a mano; `--numero X` lee uno aunque haya vencido y `--forzar`

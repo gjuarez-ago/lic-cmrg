@@ -26,7 +26,9 @@ public class ExpedienteService {
     private static final DateTimeFormatter TEXTO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String COLUMNAS = "id, portal, numero, url, titulo, dependencia, estado, municipio, unidad, "
             + "especialidad, tipo_procedimiento, fecha_publicacion, fecha_limite, metadatos, manual, "
-            + "estado_expediente, docs_esperados, docs_obtenidos, actualizado";
+            + "estado_expediente, docs_esperados, docs_obtenidos, actualizado, ";
+    private static final String LIMITE_BASES = "(SELECT CASE WHEN json_valid(r.datos) THEN "
+            + "json_extract(r.datos, '$.limite') END FROM requisitos r WHERE r.oportunidad_id = oportunidad.id)";
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -43,7 +45,7 @@ public class ExpedienteService {
     public List<Expediente> todos() {
         LocalDateTime ahora = Fechas.ahora();
         Map<String, Seguimiento> decisiones = seguimientos.todas();
-        return jdbc.query("SELECT " + COLUMNAS + " FROM oportunidad", (rs, i) -> leer(rs, ahora).expediente)
+        return jdbc.query(consulta(), (rs, i) -> leer(rs, ahora).expediente)
                 .stream().map(e -> e.conSeguimiento(decisiones.get(Seguimientos.clave(e.portal(), e.numero()))))
                 .toList();
     }
@@ -51,7 +53,7 @@ public class ExpedienteService {
     /** Solo los datos del expediente (sin documentos ni cronograma). */
     public Optional<Expediente> uno(long id) {
         LocalDateTime ahora = Fechas.ahora();
-        return jdbc.query("SELECT " + COLUMNAS + " FROM oportunidad WHERE id = ?",
+        return jdbc.query(consulta() + " WHERE id = ?",
                 (rs, i) -> leer(rs, ahora).expediente, id).stream().findFirst()
                 .map(e -> e.conSeguimiento(seguimientos.de(e.portal(), e.numero()).orElse(null)));
     }
@@ -62,8 +64,7 @@ public class ExpedienteService {
 
     public Optional<Detalle> detalle(long id) {
         LocalDateTime ahora = Fechas.ahora();
-        List<Fila> filas = jdbc.query("SELECT " + COLUMNAS + " FROM oportunidad WHERE id = ?",
-                (rs, i) -> leer(rs, ahora), id);
+        List<Fila> filas = jdbc.query(consulta() + " WHERE id = ?", (rs, i) -> leer(rs, ahora), id);
         if (filas.isEmpty()) return Optional.empty();
         Fila f = filas.get(0);
         Expediente e = f.expediente.conSeguimiento(
@@ -98,6 +99,33 @@ public class ExpedienteService {
 
     // ---------------------------------------------------------------- lectura
 
+    record Limite(LocalDateTime fecha, String aviso) {}
+
+    /**
+     * CFE publica la hora de apertura; las ofertas suelen cerrar antes, a la hora que dicen las bases.
+     * Misma regla que cmrg-bases (fechas.py).
+     */
+    static Limite limite(String portal, LocalDateTime delPortal, LocalDateTime deBases) {
+        if (!"cfe".equals(portal) || delPortal == null) return new Limite(delPortal, null);
+        if (deBases == null)
+            return new Limite(delPortal, "Es la hora de apertura: las ofertas pueden cerrar antes. "
+                    + "Busca la hora límite en las bases.");
+        if (!deBases.toLocalDate().equals(delPortal.toLocalDate()) || deBases.isAfter(delPortal))
+            return new Limite(delPortal, "El portal y las bases no coinciden (las bases dicen "
+                    + deBases.format(TEXTO) + "). Confirma la fecha en el portal.");
+        return new Limite(deBases, null);
+    }
+
+    private String consulta() {
+        return "SELECT " + COLUMNAS + (hayRequisitos() ? LIMITE_BASES : "NULL") + " AS limite_bases FROM oportunidad";
+    }
+
+    private boolean hayRequisitos() {
+        Integer tabla = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'requisitos'", Integer.class);
+        return tabla != null && tabla > 0;
+    }
+
     private record Fila(Expediente expediente, Map<String, Object> meta) {}
 
     private Fila leer(ResultSet rs, LocalDateTime ahora) throws SQLException {
@@ -108,7 +136,10 @@ public class ExpedienteService {
 
         String fechaLimiteTexto = primero(manual.get("fecha_limite"), rs.getString("fecha_limite"),
                 etiqueta(busq, "presentacion y apertura"), etiqueta(crudo, "presentacion y apertura"));
-        LocalDateTime limite = Fechas.leer(fechaLimiteTexto);
+        Limite calculado = manual.get("fecha_limite") != null
+                ? new Limite(Fechas.leer(fechaLimiteTexto), null)
+                : limite(rs.getString("portal"), Fechas.leer(fechaLimiteTexto), Fechas.leer(rs.getString("limite_bases")));
+        LocalDateTime limite = calculado.fecha();
         Long dias = limite == null ? null : ChronoUnit.DAYS.between(ahora.toLocalDate(), limite.toLocalDate());
         boolean vencido = limite != null && limite.isBefore(ahora);
 
@@ -131,6 +162,7 @@ public class ExpedienteService {
                 primero(manual.get("fecha_publicacion"), rs.getString("fecha_publicacion")),
                 limite,
                 limite == null ? fechaLimiteTexto : limite.format(TEXTO),
+                vencido ? null : calculado.aviso(),
                 dias,
                 vencido,
                 rs.getString("estado_expediente"),
@@ -197,9 +229,7 @@ public class ExpedienteService {
 
     /** null si cmrg-bases todavía no lee este expediente (o su base es anterior a los requisitos). */
     Map<String, Object> requisitos(long oportunidadId) {
-        Integer tabla = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'requisitos'", Integer.class);
-        if (tabla == null || tabla == 0) return null;
+        if (!hayRequisitos()) return null;
         return jdbc.query("SELECT datos FROM requisitos WHERE oportunidad_id = ?",
                         (rs, i) -> parsear(rs.getString(1)), oportunidadId)
                 .stream().filter(m -> !m.isEmpty()).findFirst().orElse(null);

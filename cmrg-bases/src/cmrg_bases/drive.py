@@ -316,11 +316,13 @@ def _nombres(docs: list[dict]) -> None:
 
 def ficha(op: dict, decision: str, limite: datetime | None, requisitos: dict | None, docs: list[dict],
           sin_texto: list[str]) -> str:
+    from .fechas import aviso_hora
+
     meta = json.loads(op["metadatos"] or "{}")
     lineas = [f"LICITACIÓN {op['numero']}", op["titulo"] or "", ""]
     for nombre, valor in (("Portal", op["portal"]), ("Dependencia", op["dependencia"]), ("Estado", op["estado"]),
                           ("Tipo", op["tipo_procedimiento"]), ("Publicada", op["fecha_publicacion"]),
-                          ("Fecha límite", f"{limite:%d/%m/%Y %H:%M} (centro de México, según el portal; confirma la hora en las bases)" if limite else "no detectada"),
+                          ("Fecha límite", f"{limite:%d/%m/%Y %H:%M} (centro de México). {aviso_hora(op) or 'Confirma la hora en las bases.'}" if limite else "no detectada"),
                           ("Decisión en el visor", decision.replace("_", " ").capitalize()),
                           ("Página oficial", meta.get("url_oficial") or op["url"])):
         if valor:

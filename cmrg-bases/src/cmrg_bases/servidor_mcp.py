@@ -18,11 +18,11 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from . import interes
-from .fechas import limite_de
 from .config import Settings
-from .db import BaseDatos
+from .db import OPORTUNIDADES, BaseDatos
 from .drive import partes
 from .errores import ErrorBases
+from .fechas import aviso_hora, limite_de
 from .textos import NoLegible, leer
 
 INSTRUCCIONES = """Licitaciones de CMRG descargadas en esta PC (Compras MX y CFE).
@@ -131,7 +131,7 @@ def crear(settings: Settings) -> MCPServer:
                     and not (d["blob_tipo"] == "zip" and b.db.tiene_hijos(d["id"]))]
         limite, req = limite_de(op), json.loads(fila["datos"]) if fila else {}
         return {"numero": op["numero"], "titulo": op["titulo"], "portal": op["portal"], "dependencia": op["dependencia"],
-                "estado": op["estado"], "cierra_segun_portal": f"{limite:%Y-%m-%d %H:%M}" if limite else None,
+                "estado": op["estado"], "cierra": f"{limite:%Y-%m-%d %H:%M}" if limite else None, "aviso_hora": aviso_hora(op),
                 "vencida": bool(limite and limite <= datetime.now(timezone.utc)),
                 "bases": op["estado_expediente"],
                 "requisitos": [{k: i[k] for k in ("nombre", "encontrado", "valor", "citas")} for i in req.get("items", [])],
@@ -169,7 +169,7 @@ class _Base:
         self.db.cerrar()
 
     def licitacion(self, numero: str) -> dict:
-        filas = self.db.cx.execute("SELECT * FROM oportunidad WHERE numero = ? COLLATE NOCASE", (numero.strip(),)).fetchall()
+        filas = self.db.cx.execute(OPORTUNIDADES + " WHERE numero = ? COLLATE NOCASE", (numero.strip(),)).fetchall()
         if not filas:
             raise ErrorBases(f"No tengo la licitación {numero}.")
         return dict(filas[0])

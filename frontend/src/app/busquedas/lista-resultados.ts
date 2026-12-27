@@ -29,6 +29,7 @@ const FECHA = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle:
               <span class="text-xs text-slate-500">{{ etiqueta(l.estado) }} · cierra {{ l.fecha }}</span>
             </div>
             <a [routerLink]="['/expedientes', l.id]" class="block mt-1.5 text-sm font-semibold text-slate-800 hover:text-kmg-green break-words">{{ l.titulo ?? 'Sin título' }}</a>
+            @if (l.aviso_hora) { <p class="mt-1 text-xs text-amber-800">{{ l.aviso_hora }}</p> }
             @if (l.por_confirmar) { <p class="mt-1 text-xs text-amber-800">Falta confirmar: {{ l.por_confirmar.join(' · ') }}</p> }
           </li>
         }

@@ -17,7 +17,7 @@ class GoNoGoTest {
                                   String estatus, String expediente) {
         LocalDateTime limite = dias == null ? null : LocalDateTime.now().plusDays(dias);
         return new Expediente(1, "cfe", "X-1", "t", "d", "COL", "COLIMA", null, unidad, especialidad, null, null,
-                estatus, null, limite, "01/01/2027 10:00", dias, vencido, expediente, 3, 3, null, null, null, null);
+                estatus, null, limite, "01/01/2027 10:00", null, dias, vencido, expediente, 3, 3, null, null, null, null);
     }
 
     @Test

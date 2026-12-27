@@ -19,6 +19,7 @@ public record Expediente(
         String fechaPublicacion,
         LocalDateTime fechaLimite,
         String fechaLimiteTexto,
+        String avisoHora,
         Long diasRestantes,
         boolean vencido,
         String estadoExpediente,
@@ -32,14 +33,14 @@ public record Expediente(
     public Expediente conDictamen(Dictamen d) {
         return new Expediente(id, portal, numero, titulo, dependencia, estado, estadoNombre, municipio, unidad,
                 especialidad, tipoProcedimiento, caracter, estatusPortal, fechaPublicacion, fechaLimite,
-                fechaLimiteTexto, diasRestantes, vencido, estadoExpediente, docsEsperados, docsObtenidos, url,
+                fechaLimiteTexto, avisoHora, diasRestantes, vencido, estadoExpediente, docsEsperados, docsObtenidos, url,
                 actualizado, d, seguimiento);
     }
 
     public Expediente conSeguimiento(Seguimiento s) {
         return new Expediente(id, portal, numero, titulo, dependencia, estado, estadoNombre, municipio, unidad,
                 especialidad, tipoProcedimiento, caracter, estatusPortal, fechaPublicacion, fechaLimite,
-                fechaLimiteTexto, diasRestantes, vencido, estadoExpediente, docsEsperados, docsObtenidos, url,
+                fechaLimiteTexto, avisoHora, diasRestantes, vencido, estadoExpediente, docsEsperados, docsObtenidos, url,
                 actualizado, dictamen, s);
     }
 }

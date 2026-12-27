@@ -172,6 +172,11 @@ def _json(valor: Any) -> str:
     return json.dumps(valor, ensure_ascii=False, sort_keys=True, default=str)
 
 
+# Con la hora límite leída de las bases, que usa fechas.limite_de.
+OPORTUNIDADES = """SELECT o.*, (SELECT json_extract(r.datos, '$.limite') FROM requisitos r
+                              WHERE r.oportunidad_id = o.id) AS limite_bases FROM oportunidad o"""
+
+
 class BaseDatos:
     def __init__(self, path: Path):
         path = Path(path)
@@ -243,9 +248,9 @@ class BaseDatos:
     def oportunidades(self, portal: str | None = None) -> list[sqlite3.Row]:
         if portal:
             return self.cx.execute(
-                "SELECT * FROM oportunidad WHERE portal = ? ORDER BY portal, numero", (portal,)
+                OPORTUNIDADES + " WHERE portal = ? ORDER BY portal, numero", (portal,)
             ).fetchall()
-        return self.cx.execute("SELECT * FROM oportunidad ORDER BY portal, numero").fetchall()
+        return self.cx.execute(OPORTUNIDADES + " ORDER BY portal, numero").fetchall()
 
     # ---------------------------------------------------------------- blobs y documentos
     def registrar_blob(self, sha256: str, bytes_: int, tipo: str, mime: str, ruta: str) -> None:

@@ -22,7 +22,7 @@ from .textos import LEGIBLES, NoLegible, Texto, leer
 
 log = logging.getLogger("cmrg_bases.requisitos")
 
-VERSION = 1  # subirla vuelve a revisar todos los expedientes
+VERSION = 2  # subirla vuelve a revisar todos los expedientes
 MAX_CITA = 420
 
 
@@ -305,8 +305,32 @@ def evaluacion(t: str) -> Hallado | None:
     return Hallado("Por puntos", posiciones)
 
 
+_MESES = {m: i for i, m in enumerate("enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre "
+                                     "diciembre".split(), 1)}
+
+
+def limite(t: str) -> Hallado | None:
+    """Hasta cuándo se reciben ofertas, como "dd/mm/aaaa hh:mm".
+
+    En algunas tablas el PDF da primero todos los títulos y luego todas las fechas: ahí no se adivina.
+    """
+    for m in re.finditer(r"limite (?:para|de) (?:la )?(?:presentacion|recepcion|entrega) de (?:las )?"
+                         r"(?:ofertas?|proposicion(?:es)?)([^\d]{0,110}?)(\d{1,2})(?:[ -]+(?:de )?([a-z]+)[ -]+(?:del? )?|"
+                         r"/(\d{1,2})/)(20\d\d)[^\d]{0,20}(\d{1,2}):(\d\d)", t):
+        mes = _MESES.get(m[3]) if m[3] else int(m[4])
+        if not mes or re.search(r"apertura|fallo|firma|aclaraci", m[1]):
+            continue
+        try:
+            f = datetime(int(m[5]), mes, int(m[2]), int(m[6]), int(m[7]))
+        except ValueError:
+            continue
+        return Hallado(f"{f:%d/%m/%Y %H:%M}", [m.span()])
+    return None
+
+
 # (clave, nombre, regla, también se busca en anexos técnicos y términos y condiciones)
 REGLAS = (
+    ("limite", "Límite para subir la oferta", limite, False),
     ("capital", "Capital contable o ingresos", capital, False),
     ("experiencia", "Experiencia de la empresa", experiencia, True),
     ("contratos", "Contratos terminados", contratos, True),
@@ -430,8 +454,10 @@ def _analizar(settings: Settings, docs: list) -> dict:
             sin_leer.append({"documento_id": doc.id, "documento": doc.nombre,
                              "motivo": f"{doc.texto.sin_leer} página(s) escaneadas sin leer"})
     juntas = [d for d in unicos.values() if _es_junta(d)]
+    items = extraer(bases, apoyo) if bases or apoyo else []
     return {
-        "items": extraer(bases, apoyo) if bases or apoyo else [],
+        "items": items,
+        "limite": next((i["valor"] for i in items if i["clave"] == "limite"), None),
         "fuentes": [{"documento_id": x.id, "documento": x.nombre, "ocr": x.texto.ocr} for x in [*bases, *apoyo]],
         "hay_bases": bool(bases),
         "sin_leer": sin_leer,

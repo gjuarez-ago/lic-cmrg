@@ -37,7 +37,7 @@ def _valores(texto, ocr=False):
 
 def test_pliego_de_cfe():
     v = _valores(CFE)
-    assert v == {"capital": "$1,014,036.75", "experiencia": "3 años", "contratos": "3 contratos", "personal": "2 años",
+    assert v == {"limite": None, "capital": "$1,014,036.75", "experiencia": "3 años", "contratos": "3 contratos", "personal": "2 años",
                  "repse": None, "permisos": None, "garantia": "10% del contrato", "anticipo": "30%",
                  "precio_maximo": "$3,380,122.50", "plazo": "90 días naturales", "visita": "Opcional",
                  "evaluacion": "Por precio"}
@@ -135,8 +135,8 @@ def test_actualizar_guarda_y_no_repite(settings):
     leer = lambda i: json.loads(db.cx.execute(  # noqa: E731
         "SELECT datos FROM requisitos WHERE oportunidad_id = ?", (i,)).fetchone()["datos"])
     datos = leer(op)
-    assert datos["hay_bases"] and datos["items"][0]["valor"] == "$1,014,036.75"
-    assert datos["items"][0]["citas"][0]["pagina"] is None  # Word no tiene páginas fijas
+    assert datos["hay_bases"] and {i["clave"]: i["valor"] for i in datos["items"]}["capital"] == "$1,014,036.75"
+    assert next(i for i in datos["items"] if i["clave"] == "capital")["citas"][0]["pagina"] is None  # Word no tiene páginas fijas
     assert "dañado" in leer(rota)["sin_leer"][0]["motivo"]
     assert r.actualizar(settings, db).sin_cambios == 2
 
@@ -144,4 +144,40 @@ def test_actualizar_guarda_y_no_repite(settings):
     assert r.actualizar(settings, db).revisados == 1
     assert [a["documento"] for a in leer(op)["aclaraciones"]] == ["Acta junta.docx"]
     assert r.actualizar(settings, db, "VIEJA").revisados == 1  # vencida: solo si se pide
+    db.cerrar()
+
+
+@pytest.mark.parametrize("texto, valor", [
+    ("Fecha Límite para Presentación de Ofertas Técnicas: 29-diciembre-2026 12:30 hrs. Apertura: 13:00", "29/12/2026 12:30"),
+    ("Límite para la Presentación de Ofertas 07 de enero del 2027 Hasta las 09:30", "07/01/2027 09:30"),
+    ("Límite para la presentación de ofertas de los concursantes e información requerida 8 de enero de 2027 a las 10:15 horas", "08/01/2027 10:15"),
+    ("límite para la presentación de ofertas técnicas. 07/01/2027 a las 9:45", "07/01/2027 09:45"),
+    # La tabla sale con los títulos juntos y las fechas después: no se sabe cuál es cuál.
+    ("Límite para la presentación de ofertas de las personas Apertura de ofertas técnicas: Acto de fallo: 18 de diciembre de 2026 a las 14:00", None),
+    ("Límite para la presentación de ofertas 17 de diciembre de a las 07:00", None),
+    ("Límite para la presentación de solicitudes de aclaración 21 de diciembre de 2026 a las 13:00", None),
+    ("Límite para la presentación de ofertas 31 de febrero de 2027 a las 09:00", None)])
+def test_limite_para_ofertar(texto, valor):
+    assert _valores(texto)["limite"] == valor
+
+
+@pytest.mark.parametrize("portal, manual, bases, hora, avisa", [
+    ("cfe", None, "07/01/2090 09:30", "07/01/2090 09:30", None),
+    ("cfe", None, None, "07/01/2090 10:00", "hora de apertura"),
+    ("cfe", None, "04/01/2090 09:30", "07/01/2090 10:00", "no coinciden"),  # CFE movió la fecha
+    ("cfe", None, "07/01/2090 11:00", "07/01/2090 10:00", "no coinciden"),
+    ("cfe", "07/01/2090 08:00", "07/01/2090 09:30", "07/01/2090 08:00", None),
+    ("comprasmx", None, None, "07/01/2090 10:00", None)])
+def test_la_hora_de_las_bases_manda_sobre_la_de_apertura(tmp_path, portal, manual, bases, hora, avisa):
+    from cmrg_bases.fechas import aviso_hora, limite_de
+
+    db = BaseDatos(tmp_path / "x.db")
+    op = db.asegurar_oportunidad(portal, "N-1")
+    db.actualizar_oportunidad(op, fecha_limite="07/01/2090 10:00 hrs", manual={"fecha_limite": manual})
+    if bases:
+        db.cx.execute("INSERT INTO requisitos(oportunidad_id, huella, datos, creado) VALUES (?, 'h', ?, 'x')",
+                      (op, json.dumps({"limite": bases})))
+    fila = db.oportunidades()[0]
+    assert f"{limite_de(fila):%d/%m/%Y %H:%M}" == hora
+    assert avisa in aviso_hora(fila) if avisa else aviso_hora(fila) is None
     db.cerrar()

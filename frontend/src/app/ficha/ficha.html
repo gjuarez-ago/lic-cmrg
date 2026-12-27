@@ -60,7 +60,8 @@
 
       <!-- Datos clave -->
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 mt-6 pt-5 border-t border-slate-100">
-        <div><span class="etiqueta">Presentación</span><span class="text-xs font-bold text-slate-700 tabular-nums">{{ e.fechaLimiteTexto ?? '—' }}</span></div>
+        <div><span class="etiqueta">Límite para ofertar</span><span class="text-xs font-bold text-slate-700 tabular-nums">{{ e.fechaLimiteTexto ?? '—' }}</span>
+          @if (e.avisoHora) { <span class="block text-[11px] text-amber-800">{{ e.avisoHora }}</span> }</div>
         <div><span class="etiqueta">Próximo evento</span><span class="text-xs font-bold text-slate-700">{{ proxima() ? proxima()!.evento : 'Ninguno' }}</span>
           @if (proxima()) { <span class="block text-[11px] text-slate-500 tabular-nums">{{ proxima()!.texto.replace(' hrs', '') }}</span> }</div>
         <div><span class="etiqueta">Publicación</span><span class="text-xs font-bold text-slate-700 tabular-nums">{{ e.fechaPublicacion?.replace(' hrs', '') ?? '—' }}</span></div>

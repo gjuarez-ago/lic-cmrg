@@ -52,6 +52,8 @@ export interface Expediente {
   fechaPublicacion: string | null;
   fechaLimite: string | null;
   fechaLimiteTexto: string | null;
+  /** Por qué la hora puede no ser el límite real; null si no hay duda */
+  avisoHora: string | null;
   diasRestantes: number | null;
   vencido: boolean;
   estadoExpediente: string;
@@ -178,6 +180,7 @@ export interface Hallazgo {
   dependencia: string | null;
   /** aaaa-mm-dd hh:mm, hora del centro de México */
   cierra: string | null;
+  aviso_hora?: string;
   veredicto: 'CUMPLE' | 'POR_CONFIRMAR';
   por_confirmar?: string[];
 }
