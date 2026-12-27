@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cmrg-licitaciones": {
+      "command": "C:\\CMRG\\venv-bases\\Scripts\\cmrg-bases.exe",
+      "args": ["mcp"]
+    }
+  }
+}

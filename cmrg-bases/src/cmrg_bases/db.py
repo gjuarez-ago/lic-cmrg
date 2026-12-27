@@ -136,6 +136,23 @@ CREATE TABLE IF NOT EXISTS requisitos (
   datos TEXT NOT NULL,
   creado TEXT NOT NULL
 );
+
+-- Qué licitaciones interesan (interes.py) y cuáles ya se avisaron.
+CREATE TABLE IF NOT EXISTS busqueda (
+  id INTEGER PRIMARY KEY,
+  nombre TEXT NOT NULL UNIQUE,
+  criterios TEXT NOT NULL,
+  activa INTEGER NOT NULL DEFAULT 1,
+  creado TEXT NOT NULL,
+  actualizado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS busqueda_hallazgo (
+  busqueda_id INTEGER NOT NULL REFERENCES busqueda(id),
+  oportunidad_id INTEGER NOT NULL REFERENCES oportunidad(id),
+  veredicto TEXT NOT NULL,
+  visto TEXT NOT NULL,
+  PRIMARY KEY (busqueda_id, oportunidad_id)
+);
 """
 
 # Campos de oportunidad que se pueden actualizar desde el código.

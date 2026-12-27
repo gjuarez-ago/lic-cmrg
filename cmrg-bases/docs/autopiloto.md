@@ -51,6 +51,20 @@ comprueba antes de subir, al recibirlo R2 y en la lista final. Nunca se borra na
 - `respaldos/AAAA-MM-DD/`: copia diaria de las bases de cmrg-bases y de decisiones del visor.
 - No se suben la sesión de Compras MX ni las llaves.
 
+## Licitaciones que te interesan (Claude por MCP)
+
+Claude guarda búsquedas con criterios (palabras, estado, días para preparar, capital, experiencia, contratos,
+precio, REPSE, anticipo) y cada pasada avisa de las nuevas que cumplen o que falta confirmar.
+
+1. Abre Claude Code en `C:\CMRG\cmrg-visor` y acepta el servidor `cmrg-licitaciones` (viene en `.mcp.json`).
+2. Pídelo con tus palabras: "guarda una búsqueda de pintura y mantenimiento en Colima, con 7 días de margen".
+
+- Lo que las bases no dejan claro sale "por confirmar", nunca como que cumple.
+- Avisa una vez de cada licitación, y otra si pasa de tener dudas a cumplir.
+- Solo busca en los estados de las unidades activas. Las descartadas en el visor no salen.
+- El servidor corre en esta PC sin abrir puertos. No presenta propuestas ni cambia decisiones.
+- Sin Claude: `cmrg-bases interesantes`.
+
 ## Copia en Google Drive (opcional)
 
 Sube a la carpeta "Licitaciones CMRG - sincronizadas" las licitaciones **vigentes** que en el visor

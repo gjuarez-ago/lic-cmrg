@@ -331,6 +331,32 @@ def cmd_drive_subir(settings: Settings, args) -> int:
     return 1 if res.errores else 0
 
 
+def cmd_interesantes(settings: Settings, args) -> int:
+    """Lista lo que hoy cumple cada búsqueda guardada (se crean desde Claude, por MCP)."""
+    from . import interes
+
+    db, _ = _abrir(settings)
+    busquedas = interes.guardadas(db)
+    if not busquedas:
+        print("No hay búsquedas guardadas. Pídele a Claude, por ejemplo: guarda una búsqueda de pintura en Colima.")
+    for b in busquedas:
+        hay = [r for r in interes.buscar(settings, db, b["criterios"]) if r.veredicto != interes.NO_CUMPLE]
+        print(f"{b['nombre']}{'' if b['activa'] else ' (en pausa)'}: {len(hay)}")
+        for r in hay:
+            print(f"  {'CUMPLE       ' if r.veredicto == interes.CUMPLE else 'POR CONFIRMAR'} {interes.linea(r)}")
+            for d in r.dudas:
+                print(f"                  {d}")
+    return 0
+
+
+def cmd_mcp(settings: Settings, args) -> int:
+    """Servidor MCP para Claude, por la entrada y salida de este proceso. No imprimir nada aquí."""
+    from .servidor_mcp import crear
+
+    crear(settings).run("stdio")
+    return 0
+
+
 def cmd_requisitos(settings: Settings, args) -> int:
     """Lee las bases descargadas y guarda qué piden, con cita y página, para el visor."""
     from .requisitos import actualizar
@@ -494,6 +520,10 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("drive-subir", help="Copia a Drive las vigentes marcadas en el visor; nunca borra.")
     p.add_argument("--minutos", type=int, help="Dejar de subir después de este tiempo.")
     p.set_defaults(fn=cmd_drive_subir)
+
+    sub.add_parser("interesantes", help="Licitaciones vigentes que cumplen tus búsquedas guardadas."
+                   ).set_defaults(fn=cmd_interesantes)
+    sub.add_parser("mcp", help="Servidor MCP local para Claude (lo arranca Claude).").set_defaults(fn=cmd_mcp)
 
     p = sub.add_parser("requisitos", help="Lee en las bases qué piden para participar (lo muestra el visor).")
     p.add_argument("--numero", help="Solo este expediente, aunque ya haya vencido.")

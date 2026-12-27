@@ -86,6 +86,7 @@ cualquier momento. Con `modo: enlaces` usa hardlinks: no ocupa espacio extra.
 | Validación | `validacion.py` | Tipo por contenido, PDF truncado, HTML de error, ZIP inseguro o bomba, nombres CP850 |
 | Clasificación | `clasificacion.py` | Estado, unidad, especialidad y tipo de documento por reglas |
 | Requisitos | `textos.py`, `requisitos.py` | Qué piden las bases, con cita y página (OCR local si son escaneadas) |
+| Búsquedas | `interes.py`, `servidor_mcp.py` | Qué licitaciones interesan y se pueden cumplir; Claude las maneja por MCP |
 | Autopiloto | `autopiloto.py` | Pasada sin supervisión: urgencia, adendas, sesión caducada, resumen y aviso |
 | Organización | `organizar.py` | Vistas por carpetas e índice Excel |
 

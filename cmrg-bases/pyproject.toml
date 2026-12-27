@@ -14,6 +14,7 @@ dependencies = [
   "openpyxl>=3.1",
   "boto3>=1.36",
   "urllib3>=2",
+  "mcp>=2,<3",
   "pypdfium2>=5",
   "olefile>=0.47",
   "winrt-Windows.Media.Ocr>=3; sys_platform == 'win32'",

@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from . import interes
 from .busqueda import Hallazgo, buscar
 from .clasificacion import normalizar
 from .config import Portal, Settings
@@ -53,6 +54,7 @@ class Informe:
     vencidos: int = 0
     resultados: dict[str, int] = field(default_factory=dict)
     cambios: list[str] = field(default_factory=list)    # adendas y fechas movidas
+    interesantes: list[str] = field(default_factory=list)  # nuevas en las búsquedas guardadas
     notas: list[str] = field(default_factory=list)
     atencion: list[str] = field(default_factory=list)   # necesita a una persona
     errores: list[str] = field(default_factory=list)
@@ -70,7 +72,7 @@ class Informe:
             lineas.append("Resultados: " + ", ".join(f"{k}={v}" for k, v in sorted(self.resultados.items())))
         if self.vencidos:
             lineas.append(f"Retirados de la cola porque ya pasó su apertura: {self.vencidos}")
-        for titulo, grupo in (("CAMBIOS EN LAS BASES", self.cambios), ("NECESITA ATENCIÓN", self.atencion), ("Errores", self.errores),
+        for titulo, grupo in (("LICITACIONES QUE TE INTERESAN", self.interesantes), ("CAMBIOS EN LAS BASES", self.cambios), ("NECESITA ATENCIÓN", self.atencion), ("Errores", self.errores),
                               ("Notas", self.notas)):
             if grupo:
                 lineas += ["", f"{titulo}:"] + [f"  - {x}" for x in grupo]
@@ -390,14 +392,22 @@ def _ejecutar(settings: Settings, notificar: bool, cortada: str | None = None) -
         log.exception("No se pudieron organizar los archivos")
         inf.errores.append(f"No se actualizaron las carpetas o el índice (¿está abierto el Excel?): {e}")
     _leer_requisitos(settings, inf)
+    try:
+        inf.interesantes = interes.revisar(settings, motor.db)
+    except Exception as e:  # noqa: BLE001
+        log.exception("Fallaron las búsquedas guardadas")
+        inf.errores.append(f"Búsquedas guardadas: {str(e) or type(e).__name__}")
     _copiar_a_r2(settings, inf, datetime.fromisoformat(inicio) + R2_HASTA)
     _copiar_a_drive(settings, inf, datetime.fromisoformat(inicio) + DRIVE_HASTA)
     texto = inf.texto()
     (settings.datos / "autopiloto_ultimo.txt").write_text(texto, encoding="utf-8")
     log.info("%s", texto)
-    if notificar and (inf.atencion or inf.errores or inf.descargados or inf.cambios):
+    if notificar and (inf.atencion or inf.errores or inf.descargados or inf.cambios
+                      or inf.interesantes):
         titulo = "CMRG Bases: necesita atención" if inf.atencion or inf.errores else "CMRG Bases"
         partes = [f"{inf.descargados} expediente(s) descargados."]
+        if inf.interesantes:
+            partes.insert(0, f"{len(inf.interesantes)} licitación(es) nuevas que te interesan.")
         if inf.cambios:
             partes.append(f"{len(inf.cambios)} cambio(s) en bases que ya tenías.")
         avisar(titulo, " ".join(partes + (inf.atencion + inf.errores)[:1]))
