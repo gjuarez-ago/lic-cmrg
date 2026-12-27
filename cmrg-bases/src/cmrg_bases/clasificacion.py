@@ -164,3 +164,8 @@ class Clasificador:
             origen["especialidad"] = "palabras_clave"
 
         return Clasificacion(estado, unidad, especialidad, detectadas, origen)
+
+
+def estados_cobertura(clasificador) -> list[str]:
+    return [str(e).upper() for u in clasificador.unidades_activas()
+            for e in (clasificador.unidades[u] or {}).get("estados", [])]

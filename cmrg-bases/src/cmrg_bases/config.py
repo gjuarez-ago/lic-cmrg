@@ -16,6 +16,9 @@ from .errores import ErrorConfiguracion
 CONFIG_DEFAULT = Path(__file__).resolve().parents[2] / "config" / "settings.yaml"
 
 
+CON_BUSQUEDA = ("comprasmx", "cfe")  # conectores que el autopiloto sabe buscar solo
+
+
 @dataclass(frozen=True)
 class Reintentos:
     maximo: int = 3

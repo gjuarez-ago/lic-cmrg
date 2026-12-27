@@ -442,7 +442,7 @@ def _analizar(settings: Settings, docs: list) -> dict:
 def actualizar(settings: Settings, db: BaseDatos, numero: str | None = None, forzar: bool = False,
                avance=None) -> Resumen:
     """Lee los expedientes descargados que cambiaron. Los vencidos se omiten, salvo que se pidan por número."""
-    from .autopiloto import limite_de
+    from .fechas import limite_de
 
     res = Resumen()
     momento = datetime.now(timezone.utc)

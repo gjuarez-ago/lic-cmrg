@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -137,3 +138,47 @@ def test_servidor_mcp_de_verdad(settings, db):
     assert json.loads(v.content[0].text)["requisitos"][0]["valor"] == "$1,000.00"
     assert mal.is_error and "Narnia" in mal.content[0].text
     assert it.obtener(db, "Pintura")["criterios"] == {"palabras": ["pintura"], "capital_maximo": 5000}
+
+
+def pedir(settings, pedido) -> dict:
+    """Como lo hace el visor: otro proceso, JSON en UTF-8 por la entrada y la salida."""
+    p = subprocess.run([sys.executable, "-m", "cmrg_bases", "--config", str(settings.base / "settings.yaml"), "busquedas-json"],
+                       input=pedido if isinstance(pedido, bytes) else json.dumps(pedido, ensure_ascii=False).encode(),
+                       capture_output=True, timeout=60)
+    assert p.returncode == 0, p.stderr
+    return json.loads(p.stdout.decode("utf-8"))
+
+
+def test_puente_del_visor(settings, db):
+    alta(db, "A", "Señalización y pintura")
+    c = {"palabras": ["señal"]}
+    assert pedir(settings, {"accion": "probar", "criterios": c})["total"]["CUMPLE"] == 1
+    assert it.guardadas(db) == []
+    assert pedir(settings, {"accion": "guardar", "nombre": "Señales", "criterios": c}) == {}
+    v = pedir(settings, {"accion": "ver"})
+    assert v["busquedas"][0]["nombre"] == "Señales" and v["busquedas"][0]["licitaciones"][0]["numero"] == "A"
+    assert v["opciones"]["estados"] == ["COL", "JAL", "YUC", "CAM"]
+    assert "No se entendió" in pedir(settings, b"{")["error"]
+
+
+def test_atender_nombres_y_errores(settings, db):
+    def g(nombre, original=None, activa=True, **c):
+        return it.atender(settings, db, {"accion": "guardar", "nombre": nombre, "original": original, "activa": activa,
+                                         "criterios": c or {"palabras": ["x"]}})
+    g("Uno")
+    g("Dos")
+    for mal in (lambda: g("uno"), lambda: g("DOS", original="Uno"), lambda: g("Tres", original="Nada"), lambda: g(" "),
+                lambda: g("Tres", estados=["Narnia"]), lambda: it.atender(settings, db, {"accion": "x", "nombre": "a"}),
+                lambda: it.atender(settings, db, {"accion": "probar"}), lambda: g("Uno 2", original="Uno", capital_maximo=-1)):
+        with pytest.raises(ErrorConfiguracion):
+            mal()
+    g("Uno bis", original="Uno", activa=False)
+    assert [(b["nombre"], b["activa"]) for b in it.guardadas(db)] == [("Dos", True), ("Uno bis", False)]
+    it.atender(settings, db, {"accion": "borrar", "nombre": "Dos"})
+    assert len(it.guardadas(db)) == 1
+
+
+def test_el_puente_no_carga_el_navegador():
+    r = subprocess.run([sys.executable, "-c", "import sys, cmrg_bases.cli, cmrg_bases.interes; print('playwright' in sys.modules)"],
+                       capture_output=True, text=True)
+    assert r.stdout.strip() == "False", r.stderr

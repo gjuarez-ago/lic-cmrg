@@ -268,7 +268,7 @@ class ResumenDrive:
 
 def elegidas(settings: Settings, db: BaseDatos) -> list[tuple[dict, str, datetime | None]]:
     """Las vigentes que una persona marcó en el visor, primero la que cierra antes."""
-    from .autopiloto import limite_de
+    from .fechas import limite_de
 
     ruta = settings.datos / "visor_decisiones.db"
     if not ruta.exists():

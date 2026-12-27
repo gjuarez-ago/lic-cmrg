@@ -22,16 +22,16 @@ from pathlib import Path
 
 from . import interes
 from .busqueda import Hallazgo, buscar
-from .clasificacion import normalizar
-from .config import Portal, Settings
+from .clasificacion import estados_cobertura, normalizar
+from .config import CON_BUSQUEDA, Portal, Settings
 from .db import ahora
+from .fechas import CAMPO_APERTURA, fecha_apertura, limite_de  # noqa: F401
 from .guardia import CDMX
 from .motor import CandadoProceso, Motor
 from .navegador import leer_estado_sesion
 
 log = logging.getLogger("cmrg_bases.autopiloto")
 
-CON_BUSQUEDA = ("comprasmx", "cfe")
 COMPLETOS = ("COMPLETO", "VERIFICADO_SIN_CONTEO")
 DESCANSO_FALLIDO = timedelta(hours=20)  # un expediente que falló no se vuelve a intentar el mismo día
 PRIORIDAD_MANUAL = 100                  # la que usa `descargar`: el autopiloto nunca la toca
@@ -44,7 +44,6 @@ R2_HASTA = timedelta(hours=3, minutes=40)  # desde el inicio; deja margen antes 
 DRIVE_HASTA = timedelta(hours=3, minutes=50)   # va al final: el respaldo en R2 es primero
 DRIVE_MAX = timedelta(minutes=30)
 REQUISITOS_MAX = timedelta(minutes=20)     # lo ya leído queda guardado; el resto sigue en la próxima pasada
-CAMPO_APERTURA = "Fecha de presentación y apertura de proposiciones"
 
 
 @dataclass
@@ -80,26 +79,6 @@ class Informe:
 
 
 # ---------------------------------------------------------------------- urgencia
-def fecha_apertura(texto: str | None) -> datetime | None:
-    texto = (texto or "").strip().removesuffix("hrs").strip()  # CFE escribe "23/12/2026 10:00 hrs"
-    for formato in ("%d/%m/%Y %H:%M", "%d/%m/%Y"):
-        try:
-            d = datetime.strptime(texto, formato)
-        except ValueError:
-            continue
-        if formato == "%d/%m/%Y":
-            d = d.replace(hour=23, minute=59)  # sin hora: vale todo el día
-        return d.replace(tzinfo=CDMX)
-    return None
-
-
-def limite_de(op) -> datetime | None:
-    """Fecha límite de un expediente: la capturada a mano, la del portal o la de la búsqueda."""
-    busqueda = json.loads(op["metadatos"] or "{}").get("busqueda") or {}
-    return (fecha_apertura(json.loads(op["manual"] or "{}").get("fecha_limite")) or fecha_apertura(op["fecha_limite"])
-            or fecha_apertura(busqueda.get(CAMPO_APERTURA)))
-
-
 def prioridad(apertura: datetime | None, con_unidad: bool, momento: datetime) -> int:
     """1 a 62: lo que abre antes va primero; a igual día, primero lo que tiene unidad."""
     dias = 30 if apertura is None else min(30, max(0, (apertura - momento).days))
@@ -264,11 +243,6 @@ def retirar_vencidos(motor: Motor, momento: datetime | None = None) -> int:
     if ids:
         log.info("Retirados de la cola por apertura vencida: %s", ids)
     return len(ids)
-
-
-def estados_cobertura(clasificador) -> list[str]:
-    return [str(e).upper() for u in clasificador.unidades_activas()
-            for e in (clasificador.unidades[u] or {}).get("estados", [])]
 
 
 # ---------------------------------------------------------------------- pasada completa

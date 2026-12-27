@@ -5,7 +5,8 @@ import { filter, map } from 'rxjs';
 
 const SECCIONES = [
   { id: 'licitaciones', etiqueta: 'Licitaciones', ruta: '/' },
-  { id: 'reglas', etiqueta: 'Reglas go / no-go', ruta: '/reglas' },
+  { id: 'busquedas', etiqueta: 'Búsquedas', ruta: '/busquedas' },
+  { id: 'reglas', etiqueta: 'Reglas', ruta: '/reglas' },
   { id: 'perfil', etiqueta: 'Perfil', ruta: '/perfil' },
 ] as const;
 
@@ -18,7 +19,7 @@ const SECCIONES = [
       <div class="h-16 flex items-center justify-between gap-2 px-4 sm:px-6">
         <div class="flex items-center gap-3 sm:gap-6 min-w-0">
           <a routerLink="/" class="shrink-0"><img src="/icono.png" alt="CMRG" class="h-9 sm:h-10 w-auto object-contain"></a>
-          <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <nav class="flex items-center gap-1 min-w-0 overflow-x-auto whitespace-nowrap bg-slate-100 p-1 rounded-lg border border-slate-200">
             @for (s of secciones; track s.id) {
               <a [routerLink]="s.ruta"
                  [class]="s.id === activa()

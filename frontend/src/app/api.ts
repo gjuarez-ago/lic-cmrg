@@ -153,6 +153,47 @@ export interface Conexion {
   resumen: string | null;
 }
 
+/** Mismos nombres que interes.py de cmrg-bases, que es quien los aplica. */
+export interface Criterios {
+  palabras?: string[];
+  excluir?: string[];
+  estados?: string[];
+  portales?: string[];
+  especialidades?: string[];
+  dias_minimos?: number;
+  capital_maximo?: number;
+  experiencia_maxima_anios?: number;
+  contratos_maximos?: number;
+  precio_minimo?: number;
+  precio_maximo?: number;
+  sin_repse?: boolean;
+  con_anticipo?: boolean;
+}
+export interface Hallazgo {
+  id: number;
+  numero: string;
+  titulo: string | null;
+  portal: string;
+  estado: string | null;
+  dependencia: string | null;
+  /** aaaa-mm-dd hh:mm, hora del centro de México */
+  cierra: string | null;
+  veredicto: 'CUMPLE' | 'POR_CONFIRMAR';
+  por_confirmar?: string[];
+}
+export interface ResultadoBusqueda {
+  criterios: Criterios;
+  avisos: string[];
+  total: { CUMPLE: number; POR_CONFIRMAR: number; NO_CUMPLE: number };
+  licitaciones: Hallazgo[];
+}
+export interface Busqueda extends ResultadoBusqueda { nombre: string; activa: boolean; }
+export interface Busquedas {
+  busquedas: Busqueda[];
+  opciones: { estados: string[]; portales: string[]; especialidades: string[] };
+}
+export interface CambioBusqueda { nombre: string; original: string | null; criterios: Criterios; activa: boolean; }
+
 export interface Filtros {
   q?: string;
   portal?: string;
@@ -210,6 +251,22 @@ export class Api {
 
   conectar(): Observable<Conexion> {
     return this.http.post<Conexion>(`${this.base}/conexion`, {});
+  }
+
+  busquedas(): Observable<Busquedas> {
+    return this.http.get<Busquedas>(`${this.base}/busquedas`);
+  }
+
+  probarBusqueda(c: Criterios): Observable<ResultadoBusqueda> {
+    return this.http.post<ResultadoBusqueda>(`${this.base}/busquedas/probar`, c);
+  }
+
+  guardarBusqueda(b: CambioBusqueda): Observable<unknown> {
+    return this.http.post(`${this.base}/busquedas`, b);
+  }
+
+  borrarBusqueda(nombre: string): Observable<unknown> {
+    return this.http.post(`${this.base}/busquedas/borrar`, { nombre });
   }
 
   urlArchivo(documentoId: number, descargar = false): string {

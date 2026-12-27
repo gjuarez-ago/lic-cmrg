@@ -349,6 +349,24 @@ def cmd_interesantes(settings: Settings, args) -> int:
     return 0
 
 
+def cmd_busquedas_json(settings: Settings, args) -> int:
+    """Puente con el visor: un pedido JSON por la entrada, una respuesta JSON por la salida."""
+    from . import interes
+
+    db, _ = _abrir(settings)
+    try:
+        pedido = json.loads(sys.stdin.buffer.read())
+        if not isinstance(pedido, dict):
+            raise ValueError
+        salida = interes.atender(settings, db, pedido)
+    except ErrorBases as e:
+        salida = {"error": str(e)}
+    except ValueError:
+        salida = {"error": "No se entendió el pedido."}
+    print(json.dumps(salida, ensure_ascii=False))
+    return 0
+
+
 def cmd_mcp(settings: Settings, args) -> int:
     """Servidor MCP para Claude, por la entrada y salida de este proceso. No imprimir nada aquí."""
     from .servidor_mcp import crear
@@ -523,6 +541,7 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("interesantes", help="Licitaciones vigentes que cumplen tus búsquedas guardadas."
                    ).set_defaults(fn=cmd_interesantes)
+    sub.add_parser("busquedas-json", help="Uso interno del visor.").set_defaults(fn=cmd_busquedas_json)
     sub.add_parser("mcp", help="Servidor MCP local para Claude (lo arranca Claude).").set_defaults(fn=cmd_mcp)
 
     p = sub.add_parser("requisitos", help="Lee en las bases qué piden para participar (lo muestra el visor).")

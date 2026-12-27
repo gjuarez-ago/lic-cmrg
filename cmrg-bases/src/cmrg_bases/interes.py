@@ -12,10 +12,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from .clasificacion import Clasificador, _coincide, normalizar
-from .config import Settings
+from .clasificacion import Clasificador, _coincide, estados_cobertura, normalizar
+from .config import CON_BUSQUEDA, Settings
 from .db import BaseDatos, ahora
 from .errores import ErrorConfiguracion
+from .fechas import limite_de
 from .guardia import CDMX
 
 PASA, DUDA, FALLA = "PASA", "DUDA", "FALLA"
@@ -78,8 +79,6 @@ def validar(settings: Settings, criterios: dict[str, Any]) -> dict[str, Any]:
 
 def avisos(settings: Settings, criterios: dict[str, Any]) -> list[str]:
     """Lo que la búsqueda pide pero el autopiloto no trae."""
-    from .autopiloto import CON_BUSQUEDA, estados_cobertura
-
     cubiertos = estados_cobertura(Clasificador(settings.clasificacion))
     salida = []
     if fuera := [e for e in criterios.get("estados", []) if e not in cubiertos]:
@@ -105,8 +104,6 @@ def _entero(valor: str | None) -> float | None:
 
 
 def evaluar(op: dict, requisitos: dict | None, c: dict[str, Any], momento: datetime) -> Resultado:
-    from .autopiloto import limite_de
-
     reglas: list[tuple[str, str, str]] = []
     limite = limite_de(op)
     texto = normalizar(op["titulo"])
@@ -239,6 +236,73 @@ def borrar(db: BaseDatos, nombre: str) -> None:
     with db.transaccion():
         db.cx.execute("DELETE FROM busqueda_hallazgo WHERE busqueda_id = ?", (b["id"],))
         db.cx.execute("DELETE FROM busqueda WHERE id = ?", (b["id"],))
+
+
+def renombrar(db: BaseDatos, nombre: str, nuevo: str) -> None:
+    b = obtener(db, nombre)
+    if any(x["id"] != b["id"] and normalizar(x["nombre"]) == normalizar(nuevo) for x in guardadas(db)):
+        raise ErrorConfiguracion(f"Ya hay una búsqueda llamada {nuevo!r}.")
+    db.cx.execute("UPDATE busqueda SET nombre = ? WHERE id = ?", (nuevo, b["id"]))
+
+
+def resumida(r: Resultado) -> dict[str, Any]:
+    d = {"id": r.op["id"], "numero": r.op["numero"], "titulo": r.op["titulo"], "portal": r.op["portal"],
+         "estado": r.op["estado"], "dependencia": r.op["dependencia"],
+         "cierra": f"{r.limite:%Y-%m-%d %H:%M}" if r.limite else None, "veredicto": r.veredicto}
+    if r.dudas:
+        d["por_confirmar"] = r.dudas
+    if r.fallas:
+        d["no_cumple"] = r.fallas
+    return d
+
+
+def cuenta(resultados: list[Resultado]) -> dict[str, int]:
+    return {v: sum(r.veredicto == v for r in resultados) for v in (CUMPLE, POR_CONFIRMAR, NO_CUMPLE)}
+
+
+# ---------------------------------------------------------------------- visor
+def atender(settings: Settings, db: BaseDatos, pedido: dict[str, Any]) -> dict[str, Any]:
+    """Lo que pide la página Búsquedas del visor (cli.py, `busquedas-json`)."""
+    accion = pedido.get("accion")
+    if accion == "ver":
+        clas = Clasificador(settings.clasificacion)
+        return {"busquedas": [{"nombre": b["nombre"], "activa": b["activa"], **_probar(settings, db, b["criterios"])}
+                              for b in guardadas(db)],
+                "opciones": {"estados": estados_cobertura(clas), "especialidades": list(clas.especialidades),
+                             "portales": [p.codigo for p in settings.portales.values() if p.conector in CON_BUSQUEDA]}}
+    if accion == "probar":
+        return _probar(settings, db, validar(settings, _criterios(pedido)))
+    nombre, original = pedido.get("nombre"), pedido.get("original")
+    if not isinstance(nombre, str) or not nombre.strip() or not isinstance(original, str | None):
+        raise ErrorConfiguracion("Falta el nombre de la búsqueda.")
+    nombre = re.sub(r"\s+", " ", nombre).strip()
+    if accion == "borrar":
+        borrar(db, nombre)
+        return {}
+    if accion != "guardar":
+        raise ErrorConfiguracion("Acción desconocida.")
+    criterios = validar(settings, _criterios(pedido))
+    if len(nombre) > 80:
+        raise ErrorConfiguracion("El nombre debe tener entre 1 y 80 letras.")
+    if original is not None:
+        renombrar(db, original, nombre)
+    elif any(normalizar(b["nombre"]) == normalizar(nombre) for b in guardadas(db)):
+        raise ErrorConfiguracion(f"Ya hay una búsqueda llamada {nombre!r}.")
+    guardar(settings, db, nombre, criterios, pedido.get("activa") is not False)
+    return {}
+
+
+def _criterios(pedido: dict[str, Any]) -> dict[str, Any]:
+    c = pedido.get("criterios")
+    if not isinstance(c, dict):
+        raise ErrorConfiguracion("Faltan los criterios.")
+    return c
+
+
+def _probar(settings: Settings, db: BaseDatos, criterios: dict[str, Any]) -> dict[str, Any]:
+    todas = buscar(settings, db, criterios)
+    return {"criterios": criterios, "avisos": avisos(settings, criterios), "total": cuenta(todas),
+            "licitaciones": [resumida(r) for r in todas if r.veredicto != NO_CUMPLE]}
 
 
 def linea(r: Resultado) -> str:

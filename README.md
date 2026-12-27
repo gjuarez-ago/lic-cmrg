@@ -78,6 +78,12 @@ Cada decisión lleva responsable, próxima acción con fecha de seguimiento y no
 
 La decisión se liga al procedimiento por **portal + número**, así sobrevive aunque cmrg-bases vuelva a crear su base. El tablero cuenta las vigentes por decisión, avisa de los seguimientos que tocan hoy y ya no marca como urgente lo que tiene decisión firme.
 
+## Búsquedas
+
+En **Búsquedas** se guardan criterios (palabras, estado, plazo, capital, experiencia, REPSE…) y se ve qué licitaciones vigentes los cumplen o qué falta confirmar. La pasada diaria avisa de las nuevas.
+
+- Las reglas están solo en `cmrg-bases/src/cmrg_bases/interes.py`; el visor se las pregunta (`cmrg-bases busquedas-json`) con el programa de `visor.conexion`. Son las mismas búsquedas que maneja Claude por MCP.
+
 ## Perfil: conectar Compras MX
 
 En **Perfil**, el botón **Conectar** abre la ventana oficial de Compras MX en esta PC. La persona entra (reCAPTCHA incluido), cierra la ventana y cmrg-bases busca, descarga y organiza solo.
